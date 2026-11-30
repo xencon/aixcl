@@ -15,7 +15,7 @@ assert_command_success "${SCRIPT_DIR}/aixcl utils check-env" "Environment check 
 # Test: Docker is available
 assert_command_success "docker --version" "Docker is available"
 
-# Test: Docker Compose is available  
+# Test: Docker Compose is available
 assert_command_success "docker compose version" "Docker Compose is available"
 
 log_test_pass "All pre-flight checks passed"

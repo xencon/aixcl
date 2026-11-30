@@ -74,4 +74,3 @@ inhibit_rules:
     target_match:
       severity: 'warning'
     equal: ['component', 'instance']
-

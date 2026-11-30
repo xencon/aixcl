@@ -12,25 +12,25 @@ log() {
 
 fetch_credentials() {
     log "Fetching credentials..."
-    
+
     # Use vault binary to read credentials
     output=$(vault read -format=json database/creds/aixcl-app 2>&1)
     vault_exit=$?
-    
+
     if [ $vault_exit -ne 0 ]; then
         log "Failed to fetch credentials: $output"
         return 1
     fi
-    
+
     # Extract using basic shell string manipulation (no jq needed)
     username=$(echo "$output" | grep '"username"' | sed 's/.*: "\(.*\)".*/\1/' | tr -d '[:space:],"')
     password=$(echo "$output" | grep '"password"' | sed 's/.*: "\(.*\)".*/\1/' | tr -d '[:space:],"')
-    
+
     if [ -z "$username" ] || [ -z "$password" ]; then
         log "Failed to parse credentials"
         return 1
     fi
-    
+
     mkdir -p /tmp/vault-secrets
     echo "postgresql://${username}:${password}@127.0.0.1:5432/webui?sslmode=disable" > /tmp/vault-secrets/pgexporter-creds
     log "Generated credentials for ${username}"

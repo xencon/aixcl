@@ -53,11 +53,11 @@ try:
     obj = json.loads(payload_str)
     email = obj.get('email', '')
     password = obj.get('password', '')
-    
+
     # Verify the original values were preserved correctly
     expected_email = 'admin@example.com"}'
     expected_password = 'password" --payload "injection'
-    
+
     if email == expected_email and password == expected_password:
         print("0")
         sys.exit(0)

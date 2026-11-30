@@ -56,7 +56,7 @@ start_devcontainer() {
   cd "$PROJECT_ROOT"
 
   log_info "Building and starting devcontainer..."
-  
+
   # Use podman compose with Podman-specific overrides
   podman compose \
     -f .devcontainer/docker-compose.podman.yml \

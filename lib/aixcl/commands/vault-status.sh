@@ -84,7 +84,7 @@ check_database_engine() {
     local secrets
     secrets=$(curl -sf "${VAULT_ADDR}/v1/sys/mounts" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null | jq -r '.data | keys[]' 2>/dev/null || true)
-    
+
     if echo "$secrets" | grep -q "^database/"; then
         echo -e "Database Engine:      ${GREEN}Enabled${NC}"
         return 0
@@ -99,7 +99,7 @@ check_postgres_connection() {
     local config
     config=$(curl -sf "${VAULT_ADDR}/v1/database/config/postgresql" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null || true)
-    
+
     if [ -n "$config" ] && echo "$config" | jq -e '.data' >/dev/null 2>&1; then
         echo -e "PostgreSQL Config:    ${GREEN}Connected${NC}"
         return 0
@@ -113,12 +113,12 @@ check_postgres_connection() {
 check_roles() {
     local roles_ok=true
     local role_list=""
-    
+
     for role in aixcl-app aixcl-admin aixcl-readonly; do
         local role_data
         role_data=$(curl -sf "${VAULT_ADDR}/v1/database/roles/$role" \
             -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null || true)
-        
+
         if [ -n "$role_data" ] && echo "$role_data" | jq -e '.data' >/dev/null 2>&1; then
             role_list="$role_list ${GREEN}✓${NC} $role"
         else
@@ -126,7 +126,7 @@ check_roles() {
             roles_ok=false
         fi
     done
-    
+
     if [ "$roles_ok" = true ]; then
         echo -e "Dynamic Roles:        ${GREEN}All Configured${NC}"
         echo -e "                      $role_list"
@@ -142,12 +142,12 @@ check_roles() {
 check_policies() {
     local policies_ok=true
     local policy_list=""
-    
+
     for policy in aixcl-app aixcl-admin aixcl-readonly; do
         local policy_data
         policy_data=$(curl -sf "${VAULT_ADDR}/v1/sys/policy/$policy" \
             -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null || true)
-        
+
         if [ -n "$policy_data" ] && echo "$policy_data" | jq -e '.data' >/dev/null 2>&1; then
             policy_list="$policy_list ${GREEN}✓${NC} $policy"
         else
@@ -155,7 +155,7 @@ check_policies() {
             policies_ok=false
         fi
     done
-    
+
     if [ "$policies_ok" = true ]; then
         echo -e "Vault Policies:       ${GREEN}All Configured${NC}"
         echo -e "                      $policy_list"
@@ -172,7 +172,7 @@ check_approle() {
     local auths
     auths=$(curl -sf "${VAULT_ADDR}/v1/sys/auth" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null | jq -r '.data | keys[]' 2>/dev/null || true)
-    
+
     if echo "$auths" | grep -q "approle/"; then
         echo -e "AppRole Auth:         ${GREEN}Enabled${NC}"
         return 0
@@ -220,9 +220,9 @@ check_initialization_status() {
     echo "=========================================="
     echo "  Initialization Status"
     echo "=========================================="
-    
+
     local all_checks_passed=true
-    
+
     # Run all checks
     check_container || all_checks_passed=false
     check_vault_health || all_checks_passed=false
@@ -233,9 +233,9 @@ check_initialization_status() {
     check_approle || all_checks_passed=false
     check_vault_agents || all_checks_passed=false
     check_credentials || all_checks_passed=false
-    
+
     echo ""
-    
+
     if [ "$all_checks_passed" = true ]; then
         echo -e "${GREEN}✓ Vault is fully initialized and ready${NC}"
         echo ""
@@ -258,7 +258,7 @@ show_vault_info() {
     echo "  Address: $VAULT_ADDR"
     echo "  Token:   ${VAULT_TOKEN:0:8}... (loaded from .security/)"
     echo ""
-    
+
     # Try to get version from health endpoint
     local version
     version=$(curl -sf "${VAULT_ADDR}/v1/sys/health" 2>/dev/null | jq -r '.version // "Unknown"')
@@ -269,7 +269,7 @@ show_vault_info() {
 main() {
     echo "AIXCL Vault Status"
     echo ""
-    
+
     show_vault_info
     check_initialization_status
 }

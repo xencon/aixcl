@@ -23,4 +23,3 @@ providers:
     options:
       path: /etc/grafana/provisioning/dashboards/apps
       foldersFromFilesStructure: true
-
