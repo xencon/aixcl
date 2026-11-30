@@ -5,6 +5,40 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.72] - 2026-11-30
+
+### Summary
+
+Maintenance and hardening release: stack images refreshed (Open WebUI 0.13 with database migrations, Prometheus 3.16, Grafana 13.3, Alertmanager 0.35 and more), GitHub Actions pinned to commit SHAs, the peer-agent integration removed, and Dependabot now tracks compose images; two image regressions found in live testing (Grafana bash removal, PostgreSQL 18.7 log directory) are fixed.
+
+### Upgrade Notes
+
+- [x] **Back up the Open WebUI database before upgrading**: Open WebUI 0.13 runs schema migrations on first start. Verified on a clean install; existing deployments should back up the `webui` PostgreSQL database first.
+- [x] **PostgreSQL stays on 18.6**: 18.7 changed `/var/log/postgresql` to `root:root 755`, so the server (uid 999) cannot open its log file and refuses to start. Do not take a PostgreSQL 18.7 bump until the durable logging fix in #2101 lands.
+
+### Changed
+
+- [x] **Routine stack image refresh (closes #2087)**: Alertmanager v0.35.1, Prometheus v3.16.0, Grafana 13.3.2, Loki 3.7.11, cAdvisor v0.61.1, Node Exporter v1.13.1, Blackbox Exporter v0.29.1, Postgres Exporter v0.21.1, pgAdmin 9.19.0; git-cliff 2.14.2 in README.md. Release notes reviewed; the Alertmanager 0.35 and Prometheus 3.15 breaking changes do not affect this configuration.
+- [x] **Open WebUI v0.11.3 to v0.13.5 (closes #2088)**: Includes database migrations and optional MFA (off unless `ENABLE_MFA` is set). Full migration chain verified on a clean install.
+- [x] **Dependabot tracks compose images and targets dev (closes #2086)**: `.github/dependabot.yml` used the `docker` ecosystem, which only reads Dockerfiles, so no image PR had ever been opened; it now uses `docker-compose` and sets `target-branch: dev` for both ecosystems. Takes effect once this release puts the config on main.
+- [x] **GitHub Actions pinned to commit SHAs (closes #2080)**: every `uses:` reference is pinned to a full SHA with a version comment, enforced by the new `./aixcl checks action-pins` guard.
+- [x] **Peer-agent integration removed (closes #2079)**: agent configuration, skills mirror, model checks, server helper and related docs removed; skills and governance docs updated to a single-agent workflow.
+- [x] **Bump github/codeql-action from 4.39.3 to 4.39.5 (closes #2083)**
+- [x] **Trailing whitespace normalized (closes #2084)**: whitespace-only cleanup of 29 config, script and test files; no behavioral change.
+
+### Fixed
+
+- [x] **Grafana entrypoint runs under POSIX sh (closes #2099)**: Grafana 13.3 removed bash from its Alpine image, so `scripts/runtime/grafana-entrypoint.sh` exited 127. The script now uses `#!/bin/sh`. Verified: first start sets the admin password from Vault.
+- [x] **PostgreSQL pinned back to 18.6 (closes #2100)**: see Upgrade Notes. Verified: clean init creates the `webui` database and Open WebUI starts.
+- [x] **Stack init lists bash-completion before the shell reload (closes #2097)**: the completion installer also rewrites `~/.bashrc`, so one reload now covers both it and the Podman entries init adds.
+
+### Deferred to v1.1.73
+
+- **Ollama 0.40.19 (#2090)**: starts healthy and runs as UID 1000; inference test pending
+- **NVIDIA GPU exporter 2.0.0 (#2089)**: major version with an NVML backend default; GPU metrics check pending
+- **Vault 2.2.2 (#2092)**: needs an upgrade-path test from existing 2.0.4 storage
+- **Durable PostgreSQL logging (#2101)**
+
 ## [v1.1.71] - 2026-11-13
 
 ### Summary
