@@ -1,8 +1,11 @@
 version: 2
 
 updates:
-  - package-ecosystem: "docker"
+  # docker-compose (not docker): the docker ecosystem only reads
+  # Dockerfiles, and /services holds compose files only (#2086).
+  - package-ecosystem: "docker-compose"
     directory: "/services"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -16,6 +19,7 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"

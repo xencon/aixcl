@@ -63,8 +63,8 @@ curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleak
 sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
 
 # git-cliff 2.x -- changelog generation (required for the release skill)
-curl -sSL https://github.com/orhun/git-cliff/releases/download/v2.14.1/git-cliff-2.14.1-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C /tmp
-sudo mv /tmp/git-cliff-2.14.1-x86_64-unknown-linux-gnu/git-cliff /usr/local/bin/git-cliff
+curl -sSL https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C /tmp
+sudo mv /tmp/git-cliff-2.14.2-x86_64-unknown-linux-gnu/git-cliff /usr/local/bin/git-cliff
 ```
 
 > **VM users (QEMU/SLIRP networking):** If image pulls fail mid-download, add the following to `/etc/docker/daemon.json` to work around MTU limitations:
@@ -91,7 +91,6 @@ cd aixcl
 - Detects and configures Podman (rootless) or Docker
 - Adds `docker=podman` alias and `DOCKER_HOST` to `~/.bashrc`
 - Creates `.env` from `config/.env.example`
-- Creates `opencode.json` from `config/opencode.json.example`
 - Initialises all external Docker/Podman volumes
 - Prompts for admin username and email
 
@@ -219,7 +218,6 @@ git log --show-signature -1
 | View logs | `./aixcl stack logs` |
 | Stop stack | `./aixcl stack stop` |
 | Add model | `./aixcl models add <model>` |
-| Chat CLI | `opencode` |
 | Vault credentials | `./aixcl vault credentials` |
 | Rotate credentials | `./aixcl vault rotate` |
 | Verify GPG | `gpg --list-secret-keys --keyid-format LONG` |

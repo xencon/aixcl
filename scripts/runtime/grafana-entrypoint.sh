@@ -1,9 +1,10 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # grafana-entrypoint.sh — Grafana entrypoint wrapper
 # On first start: waits for Vault secret, then sets initial admin password
 # On restart: skips password reset, respecting user changes
 # Never falls back to hardcoded defaults; waits up to 60s for Vault secret
-set -euo pipefail
+# POSIX sh only: the Grafana Alpine image has no bash since 13.3 (#2099).
+set -eu
 
 echo "=== Grafana Vault-Secure Entrypoint ==="
 
@@ -63,7 +64,7 @@ trap 'kill -TERM "$GRAFANA_PID" 2>/dev/null' TERM INT
 
 # Wait for Grafana to be ready
 echo "[Vault] Waiting for Grafana to be ready..."
-for _ in {1..60}; do
+for _ in $(seq 1 60); do
     if curl -sf http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
         echo "[Vault] Grafana is ready (first start)"
         break

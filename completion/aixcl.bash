@@ -63,7 +63,6 @@ _aixcl_complete() {
 
     # Service categorization per AIXCL governance model (docs/architecture/governance/00_invariants.md)
     # Runtime Core (Strict): Always enabled, required for AIXCL to function
-    # Note: OpenCode is a VS Code plugin, not a containerized service
     local runtime_core_services="ollama"
 
     # Operational Services (Guided): Profile-dependent, support/observe runtime
@@ -198,7 +197,7 @@ _aixcl_complete() {
             return 0
             ;;
         'checks')
-            local checks_actions="all paths agents elisions generated ascii pins yaml compose env pr-refs"
+            local checks_actions="all paths agents elisions generated ascii pins action-pins yaml compose env pr-refs"
             mapfile -t COMPREPLY < <(compgen -W "$checks_actions" -- "$cur")
             return 0
             ;;

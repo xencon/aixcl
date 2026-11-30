@@ -6,7 +6,7 @@ description: >
   workflow. Use before a release cycle, after a long gap, or when asked to
   "check updates", "audit versions", "what's outdated", "bump components".
 argument-hint: <optional: category to audit, or blank for all>
-compatibility: OpenCode, Claude Code
+compatibility: Claude Code
 metadata:
   category: maintenance
   version: "1.2"
@@ -95,8 +95,11 @@ creation time. Validate the body with `check-pr-references.sh` first.
 
 ## Dependabot Coverage Note
 
-`.github/dependabot.yml` automatically opens PRs for Docker images in
-`/services` and GitHub Actions (weekly, Mondays). This skill covers the gaps:
+`.github/dependabot.yml` automatically opens PRs against `dev` for compose
+images in `/services` (`docker-compose` ecosystem -- the `docker` ecosystem
+reads only Dockerfiles and saw nothing here) and GitHub Actions (weekly,
+Mondays). Dependabot reads its config from `main`, so config changes take
+effect only after the next release. This skill covers the gaps:
 pre-commit hook versions, CLI tool versions in README.md, tool versions
 hard-coded in CI `run:` steps, and cross-checking that Dependabot PRs have
 not stalled. When Dependabot opens a PR for a component in this inventory,

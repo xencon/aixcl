@@ -43,7 +43,7 @@ setup_cert_dir() {
     log_info "Creating certificate directory: $CERT_DIR"
     mkdir -p "$CERT_DIR"
   fi
-  
+
   # Ensure proper permissions
   chmod 700 "$CERT_DIR"
 }
@@ -51,73 +51,73 @@ setup_cert_dir() {
 # Generate Certificate Authority (CA)
 generate_ca() {
   log_info "Generating Certificate Authority (CA)..."
-  
+
   local ca_key="${CERT_DIR}/ca-key.pem"
   local ca_cert="${CERT_DIR}/ca-cert.pem"
-  
+
   # Generate CA private key
   openssl genrsa -out "$ca_key" $KEY_SIZE 2>/dev/null
-  
+
   # Generate CA certificate (self-signed)
   openssl req -new -x509 -days $DAYS_VALID -key "$ca_key" \
     -out "$ca_cert" \
     -subj "/C=US/ST=Security/O=AIXCL/CN=AIXCL-PostgreSQL-CA" \
     2>/dev/null
-  
+
   # Restrict permissions
   chmod 600 "$ca_key"
   chmod 644 "$ca_cert"
-  
+
   log_info "CA certificate generated: $ca_cert"
 }
 
 # Generate server certificate (signed by CA)
 generate_server_cert() {
   log_info "Generating PostgreSQL server certificate..."
-  
+
   local ca_cert="${CERT_DIR}/ca-cert.pem"
   local ca_key="${CERT_DIR}/ca-key.pem"
   local server_key="${CERT_DIR}/server-key.pem"
   local server_csr="${CERT_DIR}/server.csr"
   local server_cert="${CERT_DIR}/server-cert.pem"
-  
+
   # Generate server private key
   openssl genrsa -out "$server_key" $KEY_SIZE 2>/dev/null
-  
+
   # Create certificate signing request (CSR)
   openssl req -new -key "$server_key" \
     -out "$server_csr" \
     -subj "/C=US/ST=Security/O=AIXCL/CN=localhost" \
     2>/dev/null
-  
+
   # Sign server certificate with CA
   openssl x509 -req -days $DAYS_VALID -in "$server_csr" \
     -CA "$ca_cert" -CAkey "$ca_key" \
     -CAcreateserial -out "$server_cert" \
     2>/dev/null
-  
+
   # Remove CSR (no longer needed)
   rm -f "$server_csr"
   rm -f "${CERT_DIR}/ca-cert.srl"
-  
+
   # Restrict permissions
   chmod 600 "$server_key"
   chmod 644 "$server_cert"
-  
+
   log_info "Server certificate generated: $server_cert"
 }
 
 # Initialize all certificates
 init_certs() {
   log_info "Initializing PostgreSQL SSL certificates..."
-  
+
   check_openssl
   setup_cert_dir
-  
+
   # Generate CA and server certificates
   generate_ca
   generate_server_cert
-  
+
   log_info ""
   log_info "SSL certificates initialized successfully!"
   log_info "Certificate directory: $CERT_DIR"
@@ -141,7 +141,7 @@ clean_certs() {
     log_info "Aborted"
     exit 0
   fi
-  
+
   if [[ -d "$CERT_DIR" ]]; then
     rm -rf "$CERT_DIR"
     log_info "Certificates removed: $CERT_DIR"
@@ -153,15 +153,15 @@ clean_certs() {
 # Verify certificates exist
 verify_certs() {
   log_info "Verifying PostgreSQL SSL certificates..."
-  
+
   local all_exist=true
   local required_files=("ca-cert.pem" "ca-key.pem" "server-cert.pem" "server-key.pem")
-  
+
   if [[ ! -d "$CERT_DIR" ]]; then
     log_error "Certificate directory does not exist: $CERT_DIR"
     return 1
   fi
-  
+
   for file in "${required_files[@]}"; do
     if [[ -f "${CERT_DIR}/${file}" ]]; then
       log_info "[OK] ${file} exists"
@@ -170,10 +170,10 @@ verify_certs() {
       all_exist=false
     fi
   done
-  
+
   if $all_exist; then
     log_info "All certificates verified!"
-    
+
     # Verify certificate validity
     local cert_file="${CERT_DIR}/server-cert.pem"
     local cert_info
@@ -183,7 +183,7 @@ verify_certs() {
     echo "$cert_info" | while read -r line; do
       log_info "  $line"
     done
-    
+
     return 0
   else
     log_error "Some certificates are missing. Run: $0"

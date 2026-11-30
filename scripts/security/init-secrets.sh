@@ -45,7 +45,7 @@ log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 # Usage: generate_secret [length] or generate_secret [static_value]
 generate_secret() {
   local value="$1"
-  
+
   # If value is numeric, treat as length for random generation
   if [[ "$value" =~ ^[0-9]+$ ]]; then
     # Use /dev/urandom for cryptographically secure random generation
@@ -61,19 +61,19 @@ generate_secret() {
 create_secret() {
   local name="$1"
   local value="$2"
-  
+
   # Remove existing secret if rotating
   if docker secret ls -q -f "name=${name}" | grep -q .; then
     log_warn "Secret ${name} exists, removing..."
     docker secret rm "${name}" 2>/dev/null || true
   fi
-  
+
   # Create new secret
   echo -n "$value" | docker secret create "${name}" - 2>/dev/null || {
     log_error "Failed to create secret: ${name}"
     return 1
   }
-  
+
   log_info "Created secret: ${name}"
 }
 
@@ -81,17 +81,17 @@ create_secret() {
 # Note: These use the values we just created, not reading from Docker
 create_derived_secrets() {
   log_info "Creating derived secrets..."
-  
+
   # Create derived secrets using environment (already set by init_secrets)
   local pg_user pg_pass pg_db
   pg_user="${POSTGRES_USER:-admin}"
   pg_pass="${POSTGRES_PASSWORD:-}"
   pg_db="${POSTGRES_DATABASE:-webui}"
-  
+
   # Create DATABASE_URL (with SSL mode=require)
   local db_url="postgresql://${pg_user}:${pg_pass}@127.0.0.1:5432/${pg_db}?sslmode=require"
   create_secret "database_url" "$db_url"
-  
+
   # Create postgres_exporter DSN (with SSL mode=require)
   local exporter_dsn="postgresql://${pg_user}:${pg_pass}@127.0.0.1:5432/${pg_db}?sslmode=require"
   create_secret "postgres_exporter_dsn" "$exporter_dsn"
@@ -100,19 +100,19 @@ create_derived_secrets() {
 # Initialize all secrets
 init_secrets() {
   log_info "Initializing Docker secrets for AIXCL..."
-  
+
   # Check if Docker is available
   if ! command -v docker &> /dev/null; then
     log_error "Docker is not installed or not in PATH"
     exit 1
   fi
-  
+
   # Check if we can access Docker
   if ! docker info &> /dev/null; then
     log_error "Cannot connect to Docker daemon. Are you in the docker group?"
     exit 1
   fi
-  
+
   # Check if swarm mode is active (required for secrets)
   if ! docker info --format '{{.Swarm.LocalNodeState}}' | grep -q "active"; then
     log_warn "Docker Swarm mode is not active. Initializing..."
@@ -120,21 +120,21 @@ init_secrets() {
       log_warn "Swarm init may have failed - this is OK if already in swarm"
     }
   fi
-  
+
   log_info "Creating secrets..."
-  
+
   # Create each secret
   for secret_def in "${SECRETS[@]}"; do
     IFS=':' read -r name value <<< "$secret_def"
-    
+
     # Check if value should be read from .env
     local env_var
     env_var=$(echo "$name" | tr '[:lower:]' '[:upper:]' | tr '-' '_')
-    
+
     if [[ -f "$ENV_FILE" ]]; then
       local env_value
       env_value=$(grep -E "^${env_var}=" "$ENV_FILE" 2>/dev/null | cut -d'=' -f2- | head -1 || true)
-      
+
       # For passwords, generate new secure value if not in .env or if --rotate
       if [[ "$value" =~ ^[0-9]+$ ]]; then
         if [[ -z "$env_value" ]] || [[ "${ROTATE:-false}" == "true" ]]; then
@@ -155,7 +155,7 @@ init_secrets() {
       # No .env file, generate everything
       value=$(generate_secret "$value")
     fi
-    
+
     # Export credential variables for derived secrets function
     case "$name" in
       postgres_user) export POSTGRES_USER="$value" ;;
@@ -167,13 +167,13 @@ init_secrets() {
       grafana_admin_user) export GRAFANA_ADMIN_USER="$value" ;;
       grafana_admin_password) export GRAFANA_ADMIN_PASSWORD="$value" ;;
     esac
-    
+
     create_secret "$name" "$value"
   done
-  
+
   # Create derived secrets
   create_derived_secrets
-  
+
   log_info "All secrets initialized successfully!"
   log_info ""
   log_info "To use secrets, run:"
@@ -192,10 +192,10 @@ rotate_secrets() {
     log_info "Aborted"
     exit 0
   fi
-  
+
   export ROTATE=true
   init_secrets
-  
+
   log_info "Secrets rotated successfully!"
   log_warn "You must restart all services to apply new secrets"
 }
@@ -208,9 +208,9 @@ clean_secrets() {
     log_info "Aborted"
     exit 0
   fi
-  
+
   log_info "Removing all AIXCL secrets..."
-  
+
   for secret_def in "${SECRETS[@]}"; do
     IFS=':' read -r name _ <<< "$secret_def"
     if docker secret ls -q -f "name=${name}" | grep -q .; then
@@ -218,7 +218,7 @@ clean_secrets() {
       log_info "Removed: ${name}"
     fi
   done
-  
+
   # Remove derived secrets
   for derived in database_url postgres_exporter_dsn; do
     if docker secret ls -q -f "name=${derived}" | grep -q .; then
@@ -226,16 +226,16 @@ clean_secrets() {
       log_info "Removed: ${derived}"
     fi
   done
-  
+
   log_info "All secrets removed"
 }
 
 # Verify secrets exist
 verify_secrets() {
   log_info "Verifying Docker secrets..."
-  
+
   local all_exist=true
-  
+
   for secret_def in "${SECRETS[@]}"; do
     IFS=':' read -r name _ <<< "$secret_def"
     if docker secret ls -q -f "name=${name}" | grep -q .; then
@@ -245,7 +245,7 @@ verify_secrets() {
       all_exist=false
     fi
   done
-  
+
   # Check derived secrets
   for derived in database_url postgres_exporter_dsn; do
     if docker secret ls -q -f "name=${derived}" | grep -q .; then
@@ -255,7 +255,7 @@ verify_secrets() {
       all_exist=false
     fi
   done
-  
+
   if $all_exist; then
     log_info "All secrets verified successfully!"
     return 0

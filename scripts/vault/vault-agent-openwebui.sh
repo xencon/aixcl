@@ -12,23 +12,23 @@ log() {
 
 fetch_credentials() {
     log "Fetching credentials for Open WebUI..."
-    
+
     output=$(vault read -format=json database/creds/aixcl-app 2>&1)
     vault_exit=$?
-    
+
     if [ $vault_exit -ne 0 ]; then
         log "Failed to fetch credentials: $output"
         return 1
     fi
-    
+
     username=$(echo "$output" | grep '"username"' | sed 's/.*: "\(.*\)".*/\1/' | tr -d '[:space:],"')
     password=$(echo "$output" | grep '"password"' | sed 's/.*: "\(.*\)".*/\1/' | tr -d '[:space:],"')
-    
+
     if [ -z "$username" ] || [ -z "$password" ]; then
         log "Failed to parse credentials"
         return 1
     fi
-    
+
     mkdir -p /tmp/vault-secrets
     # Open WebUI format (no sslmode in URL)
     echo "postgresql://${username}:${password}@127.0.0.1:5432/webui" > /tmp/vault-secrets/openwebui-db-creds
