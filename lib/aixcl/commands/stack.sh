@@ -235,9 +235,11 @@ function init_stack() {
 
     echo "Credentials will be generated on first start."
     echo "Next steps:"
+    # Completion first: install_completion also rewrites ~/.bashrc, so one
+    # reload then covers both it and the Podman entries added above (#2097).
+    echo "  ./aixcl utils bash-completion           # Install tab completion (optional)"
     echo "  source ~/.bashrc                        # Reload shell config"
     echo "  ./aixcl stack start --profile sys       # Start the full stack"
-    echo "  ./aixcl utils bash-completion           # Install tab completion (optional)"
 }
 
 function ensure_nvidia_cdi() {
