@@ -94,4 +94,3 @@ ruler:
     kvstore:
       store: inmemory
   enable_api: true
-

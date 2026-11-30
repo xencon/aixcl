@@ -22,4 +22,3 @@
 # Note: This may fire on systems without GPUs - can be ignored in that case
 
 # These alerts are implemented in prometheus/alerts.yml under the aixcl_gpu group
-

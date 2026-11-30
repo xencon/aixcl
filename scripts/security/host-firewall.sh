@@ -38,7 +38,7 @@ fi
 
 create_rules_file() {
     log_info "Creating iptables rules file..."
-    
+
     cat > "$RULES_FILE" << 'EOF'
 # AIXCL Host Firewall Rules
 # Compensates for container host networking
@@ -122,17 +122,17 @@ EOF
 
 apply_rules() {
     log_info "Applying firewall rules..."
-    
+
     # Check if rules file exists
     if [[ ! -f "$RULES_FILE" ]]; then
         log_error "Rules file not found: $RULES_FILE"
         exit 1
     fi
-    
+
     # Backup current rules
     log_info "Backing up current iptables rules..."
     iptables-save > "${RULES_FILE}.backup.$(date +%Y%m%d%H%M%S)"
-    
+
     # Apply new rules
     if iptables-restore < "$RULES_FILE"; then
         log_success "Firewall rules applied successfully"
@@ -144,7 +144,7 @@ apply_rules() {
 
 save_rules() {
     log_info "Saving rules for persistence..."
-    
+
     # Save to iptables-persistent format
     if command -v netfilter-persistent &> /dev/null; then
         netfilter-persistent save
@@ -161,7 +161,7 @@ save_rules() {
 
 create_systemd_service() {
     log_info "Creating systemd service..."
-    
+
     cat > /etc/systemd/system/aixcl-firewall.service << EOF
 [Unit]
 Description=AIXCL Host Firewall
@@ -185,7 +185,7 @@ EOF
 check_status() {
     log_info "Current iptables status:"
     iptables -L -n -v | grep -E "(Chain|DROP|ACCEPT)" | head -30
-    
+
     echo ""
     log_info "Active rules count:"
     iptables -L INPUT --line-numbers -n | wc -l
@@ -193,7 +193,7 @@ check_status() {
 
 verify_protection() {
     log_info "Verifying firewall protection..."
-    
+
     # Test that external connections are blocked
     local test_port=5432
     local test_ip="127.0.0.1"
@@ -205,17 +205,17 @@ verify_protection() {
         log_error "No firewall rules found for port $test_port"
         return 1
     fi
-    
+
     log_success "Firewall verification complete"
 }
 
 rollback() {
     log_warning "Rolling back to previous rules..."
-    
+
     # Find most recent backup
     local latest_backup
     latest_backup=$(ls -t "${RULES_FILE}".backup.* 2>/dev/null | head -1)
-    
+
     if [[ -f "$latest_backup" ]]; then
         iptables-restore < "$latest_backup"
         log_success "Rolled back to: $latest_backup"

@@ -32,24 +32,24 @@ FAILED=0
 check_port_binding() {
     local service=$1
     local port=$2
-    
+
     echo -n "Checking $service (port $port)... "
-    
+
     # Get listening addresses for the port
     # We look for matches like "127.0.0.1:PORT" or "::1:PORT" or "localhost:PORT"
     # And we FAIL if we see "0.0.0.0:PORT" or "*:PORT" or "[::]:PORT"
-    
+
     local bindings
     bindings=$(ss -tulpn | grep -w "$port" | awk '{print $4}')
-    
+
     if [ -z "$bindings" ]; then
         echo -e "${YELLOW}NOT LISTENING (Skipped)${NC}"
         return 0
     fi
-    
+
     local exposed=false
     local exposed_addr=""
-    
+
     for addr in $bindings; do
         if [[ "$addr" == "0.0.0.0:$port" ]] || [[ "$addr" == "*:$port" ]] || [[ "$addr" == "[::]:$port" ]]; then
             exposed=true
@@ -57,7 +57,7 @@ check_port_binding() {
             break
         fi
     done
-    
+
     if [ "$exposed" = true ]; then
         echo -e "${RED}EXPOSED ($exposed_addr)${NC}"
         FAILED=1

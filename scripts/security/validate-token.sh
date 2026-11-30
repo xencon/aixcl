@@ -46,14 +46,14 @@ if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
         log_error "GITHUB_TOKEN not available"
         exit 1
     fi
-    
+
     # Check if actor is authorized maintainer
     if [[ "${GITHUB_ACTOR:-}" != "$REQUIRED_MAINTAINER" ]]; then
         log_error "Unauthorized actor: ${GITHUB_ACTOR}"
         echo "Expected: $REQUIRED_MAINTAINER"
         exit 1
     fi
-    
+
     log_success "GitHub Actions context validated"
     log_success "Actor: ${GITHUB_ACTOR}"
     log_success "Repository: ${GITHUB_REPOSITORY}"
@@ -70,13 +70,13 @@ fi
 if command -v psql >/dev/null 2>&1; then
     # Check if token exists in approvals table
     TOKEN_VALID=$(psql -t -c "
-        SELECT COUNT(*) 
-        FROM human_approvals 
-        WHERE approval_status = 'approved' 
+        SELECT COUNT(*)
+        FROM human_approvals
+        WHERE approval_status = 'approved'
         AND approved_by = '$REQUIRED_MAINTAINER'
         AND approved_at > NOW() - INTERVAL '24 hours'
     " 2>/dev/null || echo "0")
-    
+
     if [[ "$TOKEN_VALID" -eq "0" ]]; then
         log_warning "No recent approval found in database"
         log_warning "Proceeding with caution..."
@@ -93,7 +93,7 @@ if [[ -d "$SCRIPT_DIR/../../.git" ]]; then
     if ! git diff --quiet HEAD 2>/dev/null; then
         log_warning "Repository has uncommitted changes"
     fi
-    
+
     # Verify current branch
     CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")
     log_success "Current branch: $CURRENT_BRANCH"

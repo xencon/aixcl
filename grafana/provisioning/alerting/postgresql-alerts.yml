@@ -29,4 +29,3 @@
 # Severity: Warning
 
 # These alerts are implemented in prometheus/alerts.yml under the aixcl_postgresql group
-
