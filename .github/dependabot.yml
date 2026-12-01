@@ -16,6 +16,11 @@ updates:
       - "component:infrastructure"
     commit-message:
       prefix: "chore"
+    # PostgreSQL majors need a data migration (dump/restore or pg_upgrade),
+    # never a routine image bump (#2116). Minor and patch bumps still flow.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
