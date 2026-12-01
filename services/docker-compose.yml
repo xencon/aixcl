@@ -15,7 +15,7 @@
 
 services:
   ollama:
-    image: docker.io/ollama/ollama:0.34.1
+    image: docker.io/ollama/ollama:0.40.19
     container_name: ollama
     pull_policy: missing
     user: "0:0"  # Start as root to set permissions, entrypoint switches to ubuntu user
@@ -58,11 +58,11 @@ services:
       start_period: 30s
 
   vault:
-    image: docker.io/hashicorp/vault:2.0.4
+    image: docker.io/hashicorp/vault:2.2.2
     container_name: vault
     pull_policy: missing
-    cap_add:
-      - IPC_LOCK
+    # No IPC_LOCK: Vault 2.2 images no longer call mlock(); vault.hcl sets
+    # disable_mlock = true (#2092).
     environment:
       VAULT_ADDR: http://127.0.0.1:8200
       VAULT_API_ADDR: http://127.0.0.1:8200
@@ -100,7 +100,7 @@ services:
 
   # Vault Agent sidecar for PostgreSQL (runs alongside postgres)
   vault-agent-postgres:
-    image: docker.io/hashicorp/vault:2.0.4
+    image: docker.io/hashicorp/vault:2.2.2
     container_name: vault-agent-postgres
     pull_policy: missing
     cap_drop:
@@ -134,7 +134,7 @@ services:
 
   # Vault Agent sidecar for Open WebUI (runs alongside open-webui)
   vault-agent-openwebui:
-    image: docker.io/hashicorp/vault:2.0.4
+    image: docker.io/hashicorp/vault:2.2.2
     container_name: vault-agent-openwebui
     pull_policy: missing
     cap_drop:
@@ -168,7 +168,7 @@ services:
 
   # Bootstrap service for PostgreSQL Vault KV password
   vault-agent-postgres-bootstrap:
-    image: docker.io/hashicorp/vault:2.0.4
+    image: docker.io/hashicorp/vault:2.2.2
     container_name: vault-agent-postgres-bootstrap
     pull_policy: missing
     cap_drop:
@@ -204,7 +204,7 @@ services:
 
   # Bootstrap service for Open WebUI Vault KV password
   vault-agent-openwebui-bootstrap:
-    image: docker.io/hashicorp/vault:2.0.4
+    image: docker.io/hashicorp/vault:2.2.2
     container_name: vault-agent-openwebui-bootstrap
     pull_policy: missing
     cap_drop:
@@ -240,7 +240,7 @@ services:
 
   # Bootstrap service for pgAdmin Vault KV password
   vault-agent-pgadmin-bootstrap:
-    image: docker.io/hashicorp/vault:2.0.4
+    image: docker.io/hashicorp/vault:2.2.2
     container_name: vault-agent-pgadmin-bootstrap
     pull_policy: missing
     cap_drop:
@@ -276,7 +276,7 @@ services:
 
   # Bootstrap service for Grafana Vault KV password
   vault-agent-grafana-bootstrap:
-    image: docker.io/hashicorp/vault:2.0.4
+    image: docker.io/hashicorp/vault:2.2.2
     container_name: vault-agent-grafana-bootstrap
     pull_policy: missing
     cap_drop:
@@ -685,7 +685,7 @@ services:
           memory: 64M
 
   nvidia-gpu-exporter:
-    image: docker.io/utkuozdemir/nvidia_gpu_exporter:1.15.1
+    image: docker.io/utkuozdemir/nvidia_gpu_exporter:2.0.0
     container_name: nvidia-gpu-exporter
     pull_policy: missing
     cap_drop:
@@ -703,8 +703,10 @@ services:
         reservations:
           cpus: '0.1'
           memory: 64M
-    # GPU resources are configured in docker-compose.gpu.yml when available
-    # This service will gracefully fail on systems without NVIDIA GPUs
+    # GPU resources are configured in docker-compose.gpu.yml when available.
+    # 2.x reads NVML (libnvidia-ml.so.1) directly and exits at startup if it
+    # is missing; the profile skips this service when the NVIDIA Container
+    # Toolkit is absent (lib/cli/profile.sh get_profile_services).
 
   blackbox-exporter:
     image: docker.io/prom/blackbox-exporter:v0.29.1
