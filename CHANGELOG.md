@@ -5,6 +5,29 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.73] - 2026-12-01
+
+### Summary
+
+Component update release: Vault 2.2.2, Ollama 0.40.19 and NVIDIA GPU exporter 2.0.0, verified together on a live stack (Vault upgraded in place on 2.0.4 storage), plus a Dependabot rule that keeps PostgreSQL major versions out of routine image bumps.
+
+### Upgrade Notes
+
+- [x] **Ollama converts existing models on first run**: from 0.40.2, models pulled by older versions are upgraded in the background the first time they run, and the original copy is kept as a backup, so the model volume temporarily holds both. Going back below 0.40 after deleting the backups means re-pulling models.
+- [x] **Ollama sampler defaults on `/v1` endpoints**: OpenAI-compatible endpoints no longer force `temperature`/`top_p` to 1.0 when the client sends none; each model's own defaults apply.
+- [x] **Ollama inference not yet verified on 0.40.19**: the server was verified healthy, but a `/v1/chat/completions` test was deferred to after the release. Run `tests/apps/test-inference-api.sh` with a model pulled after upgrading.
+
+### Changed
+
+- [x] **Vault 2.0.4 to 2.2.2 (closes #2092)**: all seven Vault services bumped; the `IPC_LOCK` capability is removed because Vault 2.2 images no longer call `mlock()` and `vault/vault.hcl` already sets `disable_mlock = true`. Verified live: 2.2.2 unsealed storage and keys created by 2.0.4, 21/21 services healthy. The 2.1/2.2 important changes (lowercase policy paths, duplicate HCL attributes, auth tune `sudo`, rekey token) were checked and none apply.
+- [x] **Ollama 0.34.1 to 0.40.19 (closes #2090)**: runtime core update; starts healthy and the entrypoint still drops to UID 1000. See Upgrade Notes.
+- [x] **NVIDIA GPU exporter 1.15.1 to 2.0.0 (closes #2089)**: the exporter now reads NVML directly instead of running `nvidia-smi`, and exits at startup if NVML is missing (the profile already skips it without the NVIDIA Container Toolkit). Verified live: all five metrics used by the dashboards and alerts are present.
+- [x] **Dependabot ignores PostgreSQL major versions (closes #2116)**: a major PostgreSQL version needs a data migration, never a routine image bump; minor and patch bumps still come through.
+
+### Deferred
+
+- **Durable PostgreSQL logging (#2101)**: PostgreSQL stays on 18.6 until it lands.
+
 ## [v1.1.72] - 2026-11-30
 
 ### Summary
