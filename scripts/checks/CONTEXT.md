@@ -15,6 +15,7 @@ committing. This directory is the pre-commit safety net.
 | `check-profiles.sh` | Reconciles PROFILE_SERVICES in `config/profiles/*.env` against the enumerations in `docs/architecture/governance/02_profiles.md`. Caught the bld/alertmanager drift on its first run. | After editing a profile env file or 02_profiles.md. |
 | `check-action-pins.sh` | Every `uses:` in `.github/workflows/` must be pinned to a 40-char commit SHA with a `# vX.Y.Z` comment. Tags are movable; SHAs are not (#2080). | After adding or editing a workflow. |
 | `check-obfuscation.sh` | Shell obfuscation/injection patterns: pipe-to-shell, base64-to-shell, ANSI-C escapes, quote-split expansion, eval without an `eval-waiver:` comment. | After adding shell code or an eval site. |
+| `check-client-names.sh` | AI coding client or agent product names in tracked files (CHANGELOG.md exempt). Keeps the repository client-agnostic per AGENTS.md section 3 (#2143). | After editing docs, skills, rules or comments that mention clients. |
 
 ## The Elision Guard -- Do Not Skip
 

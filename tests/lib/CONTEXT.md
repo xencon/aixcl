@@ -9,16 +9,19 @@ shell unit tests under `tests/lib/tests/`. Run everything through
 | File | Purpose |
 |------|---------|
 | `test-framework.sh` | Assertions (`assert_*`), logging (`log_test_*`), result tracking, report generation. Must be sourced at the top of every test. |
-| `state-capture.sh` | `capture_state`/`restore_state` -- snapshots `.env` and running containers into `tests/.backup/<name>_<timestamp>/` before a test mutates them. |
-| `cleanup.sh` | Container/model cleanup between tests, port-release polling, `cleanup_old_backups`. |
+| `state-capture.sh` | `capture_state` -- snapshots `.env`, running containers and the engine into `$AIXCL_TEST_BACKUP_ROOT/<name>_<timestamp>/` before a test mutates them. |
+| `cleanup.sh` | `restore_state` (deletes the backup after a successful restore), container/model cleanup between tests, port-release polling. |
 | `tests/test-*.sh` | Unit tests for `lib/` shell functions -- no running stack required. |
 
 ## Key Constraints
 
 - Tests write reports to `/tmp/aixcl-test-results.md`, never into the repo.
-- `tests/.backup/` is gitignored, but leftover `test-*` directories BLOCK
-  the pre-commit hook (check-generated-files). Clean with:
-  `rm -rf tests/.backup/test-*` before committing.
+- State backups live OUTSIDE the repo, in
+  `${XDG_STATE_HOME:-~/.local/state}/aixcl/test-backups/` (mode 700;
+  override with `AIXCL_TEST_BACKUP_DIR`). They hold `.env` copies, and in
+  the repo they blocked the pre-commit hook (#2136). A successful restore
+  deletes its backup; one is kept only when a restore fails. Never point
+  the backup location back inside the repo.
 - `capture_state` names must match the calling test's filename -- when a
   test is renamed, update both `log_test_start` and `capture_state` labels.
 - `test-framework.sh` overwrites `SCRIPT_DIR` when sourced; callers that

@@ -5,16 +5,24 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-BACKUP_DIR="${SCRIPT_DIR}/tests/.backup"
 
-# Ensure backup directory exists
-mkdir -p "$BACKUP_DIR"
+# Backups live OUTSIDE the repository (#2136). Inside the repo they were seen
+# by the check-generated-files pre-commit hook, so any commit made during or
+# after a test run failed, and each one held a copy of .env in the repo tree.
+# AIXCL_TEST_BACKUP_ROOT is the single source for the location; BACKUP_DIR is
+# kept as an alias for existing callers.
+AIXCL_TEST_BACKUP_ROOT="${AIXCL_TEST_BACKUP_DIR:-${XDG_STATE_HOME:-${HOME}/.local/state}/aixcl/test-backups}"
+BACKUP_DIR="$AIXCL_TEST_BACKUP_ROOT"
+
+# Ensure backup directory exists, owner-only: backups contain .env secrets
+mkdir -p "$AIXCL_TEST_BACKUP_ROOT"
+chmod 700 "$AIXCL_TEST_BACKUP_ROOT"
 
 capture_state() {
     local test_name="$1"
     local timestamp
     timestamp=$(date +%Y%m%d_%H%M%S)
-    local backup_subdir="${BACKUP_DIR}/${test_name}_${timestamp}"
+    local backup_subdir="${AIXCL_TEST_BACKUP_ROOT}/${test_name}_${timestamp}"
 
     mkdir -p "$backup_subdir"
 
@@ -40,24 +48,24 @@ capture_state() {
 get_last_backup() {
     local test_name="$1"
     local latest_backup
-    latest_backup=$(find "$BACKUP_DIR" -maxdepth 1 -type d -name "${test_name}_*" | sort -r | head -1)
+    latest_backup=$(find "$AIXCL_TEST_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name "${test_name}_*" | sort -r | head -1)
     echo "$latest_backup"
 }
 
 list_backups() {
-    echo "Available backups in $BACKUP_DIR:"
-    ls -la "$BACKUP_DIR" 2>/dev/null || echo "No backups found"
+    echo "Available backups in $AIXCL_TEST_BACKUP_ROOT:"
+    ls -la "$AIXCL_TEST_BACKUP_ROOT" 2>/dev/null || echo "No backups found"
 }
 
 cleanup_old_backups() {
     local max_backups="${1:-10}"
     local backup_count
-    backup_count=$(find "$BACKUP_DIR" -maxdepth 1 -type d | wc -l)
+    backup_count=$(find "$AIXCL_TEST_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d | wc -l)
 
     if [[ $backup_count -gt $max_backups ]]; then
-        find "$BACKUP_DIR" -maxdepth 1 -type d -printf '%T@ %p\n' | sort -n | head -n -"${max_backups}" | cut -d' ' -f2- | xargs rm -rf
+        find "$AIXCL_TEST_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -n | head -n -"${max_backups}" | cut -d' ' -f2- | xargs -r -d '\n' rm -rf
     fi
 }
 
 export -f capture_state get_last_backup list_backups cleanup_old_backups
-export BACKUP_DIR SCRIPT_DIR
+export AIXCL_TEST_BACKUP_ROOT BACKUP_DIR SCRIPT_DIR

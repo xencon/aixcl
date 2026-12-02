@@ -5,7 +5,7 @@ description: >
   command: retrospective, changelog judgment, tag, announcement, and sync.
   Operator-gated (disable-model-invocation) -- run only when the maintainer
   explicitly asks to cut a release.
-compatibility: Claude Code
+compatibility: Agent Skills open standard (any compatible client)
 disable-model-invocation: true
 metadata:
   category: workflow

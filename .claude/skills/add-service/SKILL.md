@@ -7,7 +7,7 @@ description: >
   service to docker-compose, wiring a new container into the stack, or asked
   to "add a service", "add <tool> to the stack", "new compose service".
 argument-hint: <service name and purpose>
-compatibility: Claude Code
+compatibility: Agent Skills open standard (any compatible client)
 metadata:
   category: platform
   version: "1.4"

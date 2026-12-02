@@ -17,9 +17,13 @@ restore_state() {
 
     log_info "Restoring state from: $backup_dir"
 
-    # Restore .env file
+    # Restore .env file. If the copy fails, keep the backup so the operator
+    # can recover by hand -- it is the only copy of their .env (#2136).
     if [[ -f "$backup_dir/.env.backup" ]]; then
-        cp "$backup_dir/.env.backup" "${SCRIPT_DIR}/.env"
+        if ! cp "$backup_dir/.env.backup" "${SCRIPT_DIR}/.env"; then
+            log_error "Could not restore .env -- backup kept at: $backup_dir"
+            return 1
+        fi
         log_info "Restored .env file"
     else
         rm -f "${SCRIPT_DIR}/.env"
@@ -37,6 +41,13 @@ restore_state() {
     fi
 
     log_success "State restored"
+
+    # A restored backup has served its purpose: remove it so nothing
+    # accumulates. Only ever delete a direct child of the backup root.
+    local backup_root="${AIXCL_TEST_BACKUP_ROOT:-}"
+    if [[ -n "$backup_root" && "$(dirname "$backup_dir")" == "$backup_root" ]]; then
+        rm -rf -- "$backup_dir"
+    fi
 }
 
 cleanup_test_containers() {
@@ -95,8 +106,8 @@ cleanup_all() {
     # Remove containers
     cleanup_test_containers
 
-    # Clean up backup files older than 7 days
-    find "${SCRIPT_DIR}/tests/.backup" -type d -mtime +7 -exec rm -rf {} + 2>/dev/null || true
+    # Clean up backups older than 7 days (kept only when a restore failed)
+    [[ -n "${AIXCL_TEST_BACKUP_ROOT:-}" ]] && find "$AIXCL_TEST_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} + 2>/dev/null || true
 
     log_success "Cleanup complete"
 }

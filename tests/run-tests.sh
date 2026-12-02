@@ -166,12 +166,12 @@ echo ""
 
 # Clean up old backup files before starting
 log_info "Cleaning up old test backup files..."
-if [[ -d "${SCRIPT_DIR}/tests/.backup" ]]; then
-    # Remove backup directories older than 1 day (to preserve recent runs but clean up cruft)
-    find "${SCRIPT_DIR}/tests/.backup" -type d -mtime +1 -exec rm -rf {} + 2>/dev/null || true
-    # Count remaining backups
-    backup_count=$(find "${SCRIPT_DIR}/tests/.backup" -type d | wc -l)
-    log_info "Backup directory cleaned. Current backups: $((backup_count - 1))"
+if [[ -d "$AIXCL_TEST_BACKUP_ROOT" ]]; then
+    # Successful restores delete their own backup (#2136); anything left is
+    # from a failed restore. Keep those for a day so they can be recovered.
+    find "$AIXCL_TEST_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +1 -exec rm -rf {} + 2>/dev/null || true
+    backup_count=$(find "$AIXCL_TEST_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d | wc -l)
+    log_info "Backups kept from failed restores: ${backup_count} (in ${AIXCL_TEST_BACKUP_ROOT})"
 fi
 
 # Pre-flight check

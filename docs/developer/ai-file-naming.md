@@ -37,7 +37,7 @@ Skill files follow the [Agent Skills open standard](https://agentskills.io): kee
 - **Location**: `.claude/rules/`
 - **Filename pattern**: `<topic>.md` -- e.g. `workflow.md`, `formatting.md`, `security.md`
 
-Rules are loaded automatically every session by Claude Code. Because they cost context every session, rules must not restate policy that lives in `AGENTS.md` -- summarize and point instead.
+Rules are loaded automatically every session by clients that read `.claude/rules/`. Because they cost context every session, rules must not restate policy that lives in `AGENTS.md` -- summarize and point instead.
 
 ## AI-Generated Reports
 

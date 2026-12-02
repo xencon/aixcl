@@ -41,6 +41,17 @@ jobs:
       - name: Validate skill and AI report structure
         run: bash ./scripts/checks/check-agents.sh
 
+  check-client-names:
+    name: Check Client Product Names
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check for AI coding client product names
+        run: bash ./scripts/checks/check-client-names.sh
+
   check-generated-files:
     name: Check for Generated Files
     runs-on: ubuntu-latest
@@ -134,7 +145,7 @@ jobs:
           GRAFANA_ADMIN_PASSWORD=admin
 
           # Ollama configuration
-          OLLAMA_HOST=0.0.0.0:11434
+          OLLAMA_HOST=127.0.0.1:11434
           OLLAMA_NUM_PARALLEL=8
           OLLAMA_MAX_LOADED_MODELS=3
           OLLAMA_KEEP_ALIVE=1800

@@ -7,7 +7,7 @@ description: >
   one, or asked to "triage", "take issue N", "work on this issue". Triggers
   on GitHub issue URLs and issue numbers.
 argument-hint: <issue number or GitHub issue URL>
-compatibility: Claude Code
+compatibility: Agent Skills open standard (any compatible client)
 metadata:
   category: workflow
   version: "1.2"

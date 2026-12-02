@@ -11,7 +11,7 @@ build on -- changes here affect the entire CLI.
 
 ## Agent Guidance
 
-**IMPORTANT:** Use plan mode (in Claude Code) before making architectural changes to `profile.sh`. This is a general best practice for making impactful changes.
+**IMPORTANT:** Plan before making architectural changes to `profile.sh` (use your client's plan mode if it has one). This is a general best practice for making impactful changes.
 
 **You MAY:**
 - Add helper functions used by profile loading
