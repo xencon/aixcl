@@ -113,7 +113,7 @@ build-docs/
 context/
 .dev/
 
-# Claude Code worktrees and session data
+# AI coding client worktrees and session data
 # NOTE: .claude/ directory is used for project configuration (rules, skills, commands, settings)
 # Only local/personal overrides are ignored; tracked files include:
 #   .claude/CLAUDE.md, .claude/rules/*.md, .claude/skills/**/SKILL.md,

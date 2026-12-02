@@ -53,9 +53,10 @@ COMMANDS
     checks <action>
         all                                             Run every local CI check with summary
         paths                                           Documentation links and stale paths
-        agents                                          Claude skill frontmatter, AI report naming
+        agents                                          Skill frontmatter, AI report naming
         elisions                                        AI-elision placeholders, mass deletions
         generated                                       Tracked generated files
+        client-names                                    AI coding client product names
         ascii                                           Non-ASCII punctuation in markdown
         yaml                                            yamllint over the repository
         compose                                         Compose file validation

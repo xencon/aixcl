@@ -66,6 +66,13 @@ repos:
         stages: [pre-commit]
         files: '^(\.claude/|docs/reference/ai-report-)'
 
+      - id: check-client-names
+        name: Check for AI coding client product names
+        language: script
+        entry: scripts/checks/check-client-names.sh
+        pass_filenames: false
+        stages: [pre-commit]
+
       - id: check-paths
         name: Check documentation relative links
         language: script

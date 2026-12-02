@@ -4,7 +4,7 @@
 | version | 2.4 |
 | purpose | agent_contract |
 | priority | critical |
-| compatibility | Claude Code, Cursor, Copilot, MCP-compatible systems |
+| compatibility | Any AI coding client that reads AGENTS.md; MCP-compatible systems |
 | last_updated | 2026-11-27 |
 
 # AGENTS.md
@@ -23,7 +23,7 @@ If you are starting a new session in this repository, read exactly these four do
 | 4 | `docs/architecture/governance/01_ai_guidance.md` | Agentic behavioral guidance |
 
 You do NOT need to read `.claude/rules/` separately -- it is a subset of the
-above and loaded automatically by Claude Code.
+above and loaded automatically by clients that read `.claude/rules/`.
 
 After reading those four files you are fully oriented. Begin work.
 
@@ -95,7 +95,7 @@ When conflicts arise, follow this order:
 
 #### Supported AI Coding Clients (Non-Exclusive)
 
-AIXCL is client-agnostic above the OpenAI-compatible API layer. Claude Code is the documented client; other MCP-compatible or OpenAI-API-compatible tools are equally valid. Do not treat any specific AI coding client as a platform invariant.
+AIXCL is client-agnostic above the OpenAI-compatible API layer. Any MCP-compatible or OpenAI-API-compatible tool is equally valid, and the repository names no client products (enforced by `scripts/checks/check-client-names.sh`). Do not treat any specific AI coding client as a platform invariant.
 
 #### Runtime vs Operational Services Boundary
 
@@ -298,7 +298,7 @@ precedence), internal tool output, human-authored content.
 - [docs/developer/development-workflow.md](docs/developer/development-workflow.md) -- Complete developer guide
 - [docs/architecture/governance/00_invariants.md](docs/architecture/governance/00_invariants.md) -- Platform invariants
 - [docs/architecture/governance/01_ai_guidance.md](docs/architecture/governance/01_ai_guidance.md) -- Agentic behavioral guidance
-- `.claude/rules/workflow.md` -- Claude Code workflow constraints
+- `.claude/rules/workflow.md` -- Workflow constraints for AI coding clients
 - `.claude/rules/discussions.md` -- GitHub Discussions policy (secret
   handling, untrusted-input treatment, advisory-only status)
 

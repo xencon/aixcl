@@ -23,7 +23,7 @@ Based on the above changes:
    - Format: `<type>: <description> (under 72 chars)`
    - Reference issue: `Fixes #<issue-number>`
    - Use `./scripts/utils/create-pr.sh` wrapper if available, or craft manually
-   - Example: `feat: Add CLAUDE.md for Claude Code compatibility`
+   - Example: `feat: add CLAUDE.md import of AGENTS.md`
 
 3. **Push the branch to origin**:
    ```bash

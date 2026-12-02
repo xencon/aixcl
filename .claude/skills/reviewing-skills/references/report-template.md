@@ -24,7 +24,7 @@ Use this exact template:
 
 **What**: {Describe the issue}
 **Where**: {File and line/section}
-**Why it matters**: {Impact on Claude's behavior}
+**Why it matters**: {Impact on the agent's behavior}
 **Fix**: {Specific actionable fix}
 
 {Repeat for each finding, ordered FAIL first, then WARN}

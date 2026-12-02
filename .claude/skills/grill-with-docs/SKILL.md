@@ -8,7 +8,7 @@ description: >
   "grill this", "stress test the plan", "challenge this approach", "validate
   the design".
 argument-hint: <description of the plan or approach to challenge>
-compatibility: Claude Code
+compatibility: Agent Skills open standard (any compatible client)
 metadata:
   category: workflow
   version: "1.1"

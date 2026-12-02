@@ -46,9 +46,7 @@ Any change that removes, replaces, or conditionally disables the Inference Engin
 
 AIXCL exposes an OpenAI-compatible API. Any AI coding client that speaks that protocol is a supported client. The platform does not mandate a specific client.
 
-Currently documented client:
-
-- **Claude Code** - CLI, connects via MCP or OpenAI-compatible API
+Any AI coding client that connects via MCP or the OpenAI-compatible API is supported. The repository names no client products.
 
 Client configuration lives in the tool-specific directory (`.claude/`). Adding or preferring a different client does not violate any platform invariant.
 

@@ -1,8 +1,8 @@
-# AIXCL - Claude Code Project Instructions
+# AIXCL - Project Instructions for AI Coding Clients
 
 @AGENTS.md
 
-## Claude Code-Specific Notes
+## Client Notes
 
 - When working with shell scripts, run `shellcheck` before committing
 - For security-related changes, consult `.claude/rules/security.md`
