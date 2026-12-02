@@ -126,10 +126,12 @@ check_env() {
     local os_id=""
     local os_pretty=""
     if [ -f /etc/os-release ]; then
+        # Source in a subshell: os-release defines ID, NAME, VERSION, ...
+        # which would otherwise leak into the CLI's global scope (#2126)
         # shellcheck disable=SC1091
-        . /etc/os-release
-        os_id="${ID:-}"
-        os_pretty="${PRETTY_NAME:-$os_id}"
+        os_id=$(. /etc/os-release && printf '%s' "${ID:-}")
+        # shellcheck disable=SC1091
+        os_pretty=$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-${ID:-}}")
     fi
 
     if [ -n "$os_pretty" ]; then
@@ -140,7 +142,7 @@ check_env() {
 
     local has_gpu_hardware=0
     if command -v lspci &> /dev/null; then
-        if lspci | grep -qi "nvidia"; then
+        if grep -qi "nvidia" < <(lspci 2>/dev/null); then
             print_success "NVIDIA GPU hardware detected"
             has_gpu_hardware=1
         else
@@ -191,9 +193,9 @@ check_env() {
     # Check NVIDIA Container Toolkit
     if command -v nvidia-container-cli &> /dev/null; then
         print_success "NVIDIA Container Toolkit installed"
-    elif command -v dpkg &> /dev/null && dpkg -l | grep -q nvidia-container-toolkit; then
+    elif command -v dpkg &> /dev/null && grep -q nvidia-container-toolkit < <(dpkg -l 2>/dev/null); then
         print_success "NVIDIA Container Toolkit installed"
-    elif command -v rpm &> /dev/null && rpm -qa | grep -q nvidia-container-toolkit; then
+    elif command -v rpm &> /dev/null && grep -q nvidia-container-toolkit < <(rpm -qa 2>/dev/null); then
         print_success "NVIDIA Container Toolkit installed"
     else
         print_warning "NVIDIA Container Toolkit not found (REQUIRED for GPU support; falling back to CPU)"
@@ -292,7 +294,7 @@ check_env() {
         local pc_version
         pc_version=$(pre-commit --version 2>/dev/null | head -1 || echo "version unknown")
         print_success "pre-commit installed ($pc_version)"
-        if [ -f ".git/hooks/pre-commit" ]; then
+        if [ -f "${SCRIPT_DIR}/.git/hooks/pre-commit" ]; then
             print_success "pre-commit hooks activated"
         else
             print_warning "pre-commit installed but hooks not activated"

@@ -68,11 +68,20 @@ acquire_stack_lock() {
         fi
 
         # Holder is gone (crashed or SIGKILLed): break the stale lock and
-        # retry. Only remove if it still names the dead PID we checked, so
-        # we never delete a lock a faster contender just created.
-        if [ "$(grep -m1 '^pid=' "$lock_file" 2>/dev/null | cut -d= -f2)" = "$holder_pid" ]; then
-            echo "   Removing stale stack lock (holder PID ${holder_pid:-unknown} no longer running)"
-            rm -f "$lock_file"
+        # retry. Check-then-rm raced a faster contender that replaced the
+        # lock in between (#2126), so rename it aside atomically first and
+        # inspect what was actually moved. If it is no longer the dead
+        # holder's lock, a live contender owns it: put it back (no-clobber)
+        # and let the next iteration report it as in progress.
+        local aside="${lock_file}.stale.$$"
+        if mv -f "$lock_file" "$aside" 2>/dev/null; then
+            if [ "$(grep -m1 '^pid=' "$aside" 2>/dev/null | cut -d= -f2)" = "$holder_pid" ]; then
+                echo "   Removing stale stack lock (holder PID ${holder_pid:-unknown} no longer running)"
+                rm -f "$aside"
+            else
+                mv -n "$aside" "$lock_file" 2>/dev/null || true
+                rm -f "$aside"
+            fi
         fi
     done
 

@@ -4,6 +4,7 @@
 function main() {
     if [[ $# -lt 1 ]]; then
         help_menu
+        return 0
     fi
 
     case "$1" in
@@ -16,7 +17,7 @@ function main() {
             models "$@"
             ;;
 
-        help)
+        help|--help|-h)
             help_menu
             ;;
 
@@ -67,8 +68,11 @@ function main() {
             ;;
 
         *)
+            # Non-zero so scripts and CI notice a mistyped command (#2126)
             echo "Error: Unknown command '$1'" >&2
-            help_menu
+            echo "" >&2
+            help_menu >&2
+            return 1
             ;;
     esac
 }

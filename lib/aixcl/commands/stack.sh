@@ -1,8 +1,54 @@
 #!/usr/bin/env bash
 # Stack management commands for AIXCL
 
-# Container name for Open WebUI - must match docker-compose service name
-readonly CONTAINER_NAME="open-webui"
+
+# Read PROFILE from .env (first assignment wins), trimming whitespace and
+# one layer of surrounding quotes so PROFILE="sys" and PROFILE='sys' work.
+# Prints nothing if .env or the key is absent.
+_read_env_profile() {
+    local env_file="${SCRIPT_DIR}/.env"
+    [ -f "$env_file" ] || return 0
+    local value
+    value=$(grep -E "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null | head -1 | cut -d '=' -f2- || true)
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    if [[ "$value" =~ ^\"(.*)\"$ ]] || [[ "$value" =~ ^\'(.*)\'$ ]]; then
+        value="${BASH_REMATCH[1]}"
+    fi
+    printf '%s' "$value"
+}
+
+# Write PROFILE=<profile> into .env, replacing an existing assignment or
+# appending one. <profile> must already be validated (bld|sys).
+_write_env_profile() {
+    local profile="$1"
+    local env_file="${SCRIPT_DIR}/.env"
+    [ -f "$env_file" ] || return 0
+    if grep -qE "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null; then
+        if [[ "$(uname)" == "Darwin" ]]; then
+            sed -i '' "s/^[[:space:]]*PROFILE[[:space:]]*=.*/PROFILE=$profile/" "$env_file"
+        else
+            sed -i "s/^[[:space:]]*PROFILE[[:space:]]*=.*/PROFILE=$profile/" "$env_file"
+        fi
+    else
+        {
+            echo ""
+            echo "# Default profile for stack commands"
+            echo "PROFILE=$profile"
+        } >> "$env_file"
+    fi
+}
+
+# True if $1 is one of the remaining arguments.
+# Usage: _in_profile <service> "${services[@]}"
+_in_profile() {
+    local needle="$1" item
+    shift
+    for item in "$@"; do
+        [ "$item" = "$needle" ] && return 0
+    done
+    return 1
+}
 
 _print_stopped_status() {
     local profile="$1"
@@ -97,15 +143,10 @@ function ensure_databases() {
         "${DOCKER_BIN:-docker}" exec -e PGPASSWORD="${POSTGRES_PASSWORD:-}" postgres psql -U "$pg_user" -d postgres -c "CREATE DATABASE \"$webui_db\";" >/dev/null 2>&1 || true
     fi
 
-    # Remove unwanted "admin" database if it exists and is not the intended database
-    # PostgreSQL may create an "admin" database when POSTGRES_USER=admin but POSTGRES_DATABASE is not set
-    if [ "$webui_db" != "admin" ]; then
-        if "${DOCKER_BIN:-docker}" exec -e PGPASSWORD="${POSTGRES_PASSWORD:-}" postgres psql -U "$pg_user" -lqt 2>/dev/null | cut -d \| -f 1 | grep -qw "admin"; then
-            echo "Removing unwanted admin database..."
-            "${DOCKER_BIN:-docker}" exec -e PGPASSWORD="${POSTGRES_PASSWORD:-}" postgres psql -U "$pg_user" -d postgres -c "DROP DATABASE IF EXISTS \"admin\";" >/dev/null 2>&1 || true
-            echo "   Admin database removed(only webui database should exist)"
-        fi
-    fi
+    # NOTE: no cleanup of the database PostgreSQL creates for POSTGRES_USER
+    # when POSTGRES_DB is unset. It is empty and harmless, and dropping any
+    # database by name on every start would also destroy a user-created
+    # database of the same name (#2126).
 }
 
 function init_stack() {
@@ -191,10 +232,18 @@ function init_stack() {
     load_env_file "$env_file"
     while true; do
         read -r -p "Enter admin username: " AIXCL_ADMIN_USER
-        if [ -n "$AIXCL_ADMIN_USER" ]; then
+        # Becomes POSTGRES_USER (a role name) and is substituted into .env
+        # with sed, so restrict it to a safe PostgreSQL identifier (#2126).
+        if [[ "$AIXCL_ADMIN_USER" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
+            case "$AIXCL_ADMIN_USER" in
+                postgres|pg_*)
+                    echo "Username '$AIXCL_ADMIN_USER' is reserved by PostgreSQL."
+                    continue
+                    ;;
+            esac
             break
         fi
-        echo "Username is required."
+        echo "Username must be 1-63 characters: lowercase letters, digits and underscores, not starting with a digit."
     done
     echo ""
     while true; do
@@ -213,10 +262,16 @@ function init_stack() {
     sed -i "s/^#\?POSTGRES_USER=.*/POSTGRES_USER=$postgres_user/" "$env_file"
     sed -i "s/^#\?POSTGRES_DATABASE=.*/POSTGRES_DATABASE=$postgres_db/" "$env_file"
 
-    # Create initialized marker
-    echo "username=$AIXCL_ADMIN_USER" > "${SCRIPT_DIR}/.aixcl.initialized"
-    echo "email=$AIXCL_ADMIN_EMAIL" >> "${SCRIPT_DIR}/.aixcl.initialized"
-    echo "created=$(date -Iseconds)" >> "${SCRIPT_DIR}/.aixcl.initialized"
+    # Create initialized marker (holds the admin email: owner-only)
+    (
+        umask 077
+        {
+            echo "username=$AIXCL_ADMIN_USER"
+            echo "email=$AIXCL_ADMIN_EMAIL"
+            echo "created=$(date -Iseconds)"
+        } > "${SCRIPT_DIR}/.aixcl.initialized"
+    )
+    chmod 600 "${SCRIPT_DIR}/.aixcl.initialized"
 
     echo ""
     echo "Initialisation complete:"
@@ -249,8 +304,10 @@ function ensure_nvidia_cdi() {
     fi
     # Skip if CDI devices are already registered
     local cdi_count
-    cdi_count=$(nvidia-ctk cdi list 2>/dev/null | grep -c 'nvidia.com' || echo 0)
-    if [[ "$cdi_count" -gt 0 ]]; then
+    # grep -c already prints 0 on no match (exiting 1), so "|| echo 0"
+    # would yield a two-line "0\n0"; tolerate the exit status instead
+    cdi_count=$(nvidia-ctk cdi list 2>/dev/null | grep -c 'nvidia.com' || true)
+    if [[ "${cdi_count:-0}" -gt 0 ]]; then
         return 0
     fi
     echo "Configuring NVIDIA CDI for GPU support..."
@@ -365,16 +422,11 @@ function start() {
     if [ "$profile_specified" = false ]; then
         local env_file="${SCRIPT_DIR}/.env"
 
-        # Load .env file to check for PROFILE variable
-        if [ -f "$env_file" ]; then
-            # Read PROFILE from .env file
-            local env_profile
-            env_profile=$(grep -E "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null | head -1 | cut -d '=' -f2 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
-
-            if [ -n "$env_profile" ]; then
-                profile="$env_profile"
-                echo "   Using profile from .env file: $profile"
-            fi
+        local env_profile
+        env_profile="$(_read_env_profile)"
+        if [ -n "$env_profile" ]; then
+            profile="$env_profile"
+            echo "   Using profile from .env file: $profile"
         fi
 
         # If still no profile, show available profiles and prompt
@@ -424,26 +476,10 @@ function start() {
     acquire_stack_lock "stack start" || exit 1
 
     # Save profile to .env file if it was specified via command line (and differs from .env)
-    if [ "$profile_specified" = true ]; then
-        local env_file="${SCRIPT_DIR}/.env"
-        if [ -f "$env_file" ]; then
-            local current_env_profile
-            current_env_profile=$(grep -E "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null | head -1 | cut -d '=' -f2 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
-            if [ "$current_env_profile" != "$profile" ]; then
-                # Update or add PROFILE in .env file
-                if grep -qE "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null; then
-                    # Update existing PROFILE line
-                    sed -i "s/^[[:space:]]*PROFILE[[:space:]]*=.*/PROFILE=$profile/" "$env_file"
-                else
-                    # Add PROFILE line at the end
-                    {
-                        echo ""
-                        echo "# Default profile for stack commands"
-                        echo "PROFILE=$profile"
-                    } >> "$env_file"
-                fi
-                echo "   Saved profile to .env file: $profile"
-            fi
+    if [ "$profile_specified" = true ] && [ -f "${SCRIPT_DIR}/.env" ]; then
+        if [ "$(_read_env_profile)" != "$profile" ]; then
+            _write_env_profile "$profile"
+            echo "   Saved profile to .env file: $profile"
         fi
     fi
 
@@ -505,25 +541,13 @@ function start() {
             if [ -f "$env_example" ]; then
                 echo "   .env file not found. Copying from .env.example..."
                 cp "$env_example" "$env_file"
+                # The example is tracked at 644; .env must be owner-only (#2126)
+                chmod 600 "$env_file"
                 echo "[x] Created .env file from .env.example"
 
                 # If profile was specified via CLI, update .env to match
                 if [ "$profile_specified" = true ] && [ -n "$profile" ]; then
-                    if grep -qE "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null; then
-                        # Update existing PROFILE line
-                        if [[ "$(uname)" == "Darwin" ]]; then
-                            sed -i '' "s/^[[:space:]]*PROFILE[[:space:]]*=.*/PROFILE=$profile/" "$env_file"
-                        else
-                            sed -i "s/^[[:space:]]*PROFILE[[:space:]]*=.*/PROFILE=$profile/" "$env_file"
-                        fi
-                    else
-                        # Add PROFILE line at the end
-                        {
-                            echo ""
-                            echo "# Default profile for stack commands"
-                            echo "PROFILE=$profile"
-                        } >> "$env_file"
-                    fi
+                    _write_env_profile "$profile"
                     echo "   Updated PROFILE in .env to match CLI: $profile"
                 fi
 
@@ -614,7 +638,12 @@ function start() {
     fi
 
     echo "Pulling latest images..."
-    run_compose pull "${profile_services[@]}"
+    # A failed pull (offline host, registry outage) must not abort a start
+    # whose images are already cached; a genuinely missing image still
+    # fails loudly at "up" below (#2126).
+    if ! run_compose pull "${profile_services[@]}"; then
+        echo "   Warning: image pull failed -- continuing with locally cached images"
+    fi
 
     # Initialize external volumes if they don't exist
     # This ensures volumes are created before services try to use them
@@ -758,8 +787,13 @@ function start() {
                 # Start bootstrap agents with the real token now exported
                 echo ""
                 echo "Starting Vault bootstrap agents..."
-                local _vtoken="${VAULT_TOKEN}"
-                local _bin="${DOCKER_BIN:-podman}"
+                # VAULT_TOKEN is exported by _load_vault_token_for_stack. The
+                # container runs below pass it by NAME (--env VAULT_TOKEN) so
+                # the runtime copies the value from this process's
+                # environment: the token never appears in argv, where any
+                # host user could read it from the process table (#2126).
+                export VAULT_TOKEN
+                local _bin="${DOCKER_BIN:-docker}"
                 # Single source for the Vault image used by direct container
                 # runs: derive it from the compose pin at runtime so agents
                 # and helpers can never drift from the server version again
@@ -768,7 +802,12 @@ function start() {
                 local _vault_image
                 _vault_image=$(grep -m1 -oE 'docker\.io/hashicorp/vault:[0-9][0-9.]*' \
                     "${SERVICES_DIR:-${SCRIPT_DIR}/services}/docker-compose.yml" 2>/dev/null || true)
-                _vault_image="${_vault_image:-docker.io/hashicorp/vault:2.0.3}"
+                # No hardcoded fallback: a stale default silently ran agents
+                # on an old Vault (#2126). Fail loudly instead.
+                if [ -z "$_vault_image" ]; then
+                    echo "[ ] Error: could not determine the Vault image pin from services/docker-compose.yml"
+                    exit 1
+                fi
 
                 # Ensure the shared secrets volume is writable by the image's
                 # non-root runtime user (uid 100, gid 1000) regardless of
@@ -812,7 +851,7 @@ function start() {
                         --tmpfs /vault/file:noexec,nosuid,size=1m \
                         --tmpfs /vault/logs:noexec,nosuid,size=1m \
                         --env VAULT_ADDR=http://127.0.0.1:8200 \
-                        --env "VAULT_TOKEN=${_vtoken}" \
+                        --env VAULT_TOKEN \
                         -v "${SCRIPT_DIR}/scripts/vault/${_script}:/usr/local/bin/${_script}:ro" \
                         -v aixcl-vault-secrets:/run/secrets \
                         "$_vault_image" "/usr/local/bin/${_script}" > /dev/null
@@ -847,7 +886,7 @@ function start() {
                         --tmpfs /vault/file:noexec,nosuid,size=1m \
                         --tmpfs /vault/logs:noexec,nosuid,size=1m \
                         --env VAULT_ADDR=http://127.0.0.1:8200 \
-                        --env "VAULT_TOKEN=${_vtoken}" \
+                        --env VAULT_TOKEN \
                         -v "${SCRIPT_DIR}/scripts/vault/${_sc_script}:/usr/local/bin/${_sc_script}:ro" \
                         "$_vault_image" "/usr/local/bin/${_sc_script}" ${_sc_args} > /dev/null; then
                         echo "  Started ${_sidecar}"
@@ -883,9 +922,21 @@ function start() {
                 fi
 
                 # Start postgres and remaining dependent services now that secrets exist
+                # Dependent services, restricted to the active profile: bld
+                # excludes open-webui and pgadmin (and their bootstrap
+                # agents), and compose itself has no profile gating (#2126).
+                local _dep _phase3_services=()
+                for _dep in open-webui postgres-exporter grafana pgadmin; do
+                    if _in_profile "$_dep" "${profile_services[@]}"; then
+                        _phase3_services+=("$_dep")
+                    fi
+                done
+
                 echo "Starting dependent services (postgres, open-webui, etc)..."
-                run_compose up -d --no-deps \
-                    postgres 2>/dev/null || true
+                if _in_profile postgres "${profile_services[@]}"; then
+                    run_compose up -d --no-deps postgres || \
+                        echo "   Warning: failed to start postgres"
+                fi
 
                 # Wait for PostgreSQL to be ready before starting its dependents
                 local has_postgres=false
@@ -945,8 +996,10 @@ function start() {
                 fi
 
                 # Start remaining dependent services
-                run_compose up -d --no-deps \
-                    open-webui postgres-exporter grafana pgadmin 2>/dev/null || true
+                if [ ${#_phase3_services[@]} -gt 0 ]; then
+                    run_compose up -d --no-deps "${_phase3_services[@]}" || \
+                        echo "   Warning: failed to start one or more of: ${_phase3_services[*]}"
+                fi
                 # Show current passwords
                 echo ""
                 echo "Retrieving bootstrap passwords..."
@@ -1008,7 +1061,7 @@ function start() {
         echo "Waiting for all services to pass health checks..."
         while [ $hw_attempt -lt $hw_max ]; do
             local still_starting
-            still_starting=$("${DOCKER_BIN:-podman}" ps --format "{{.Names}} {{.Status}}" 2>/dev/null | \
+            still_starting=$("${DOCKER_BIN:-docker}" ps --format "{{.Names}} {{.Status}}" 2>/dev/null | \
                 grep -E "^(${_svc_name_re}) " | \
                 grep -cE "\((health: )?starting\)|\(unhealthy\)" || true)
             if [ "${still_starting:-0}" -eq 0 ]; then
@@ -1063,20 +1116,18 @@ function stop() {
     acquire_stack_lock "stack stop" || return 1
 
     # Get current profile from .env file
-    local profile=""
-    local env_file="${SCRIPT_DIR}/.env"
-    if [ -f "$env_file" ]; then
-        profile=$(grep -E "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null | head -1 | cut -d '=' -f2 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
-    fi
+    local profile
+    profile="$(_read_env_profile)"
     [ -z "$profile" ] && profile="sys"
 
     # Set up compose command with GPU detection
     set_compose_cmd
 
-    # Join ALL_SERVICES with | for grep
-    local all_services_pattern
-    all_services_pattern=$(IFS="|"; echo "${ALL_SERVICES[*]}")
-    if ! "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" | grep -qE "$CONTAINER_NAME|$all_services_pattern"; then
+    # Only containers whose names exactly match an AIXCL service count --
+    # a substring match treated unrelated containers ("my-postgres") as
+    # part of the stack (#2126)
+    if [ -z "$(aixcl_running_containers)" ]; then
+        remove_pgadmin_config || true
         _print_stopped_status "$profile"
         return 0
     fi
@@ -1090,8 +1141,11 @@ function stop() {
     local st_attempt=0
     local st_max=30  # 60 seconds at 2s intervals
     while [ $st_attempt -lt $st_max ]; do
-        if ! "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" | grep -qE "$CONTAINER_NAME|$all_services_pattern"; then
+        if [ -z "$(aixcl_running_containers)" ]; then
             [ $st_attempt -gt 0 ] && echo ""
+            if remove_pgadmin_config; then
+                echo "   Cleaned up pgAdmin configuration file"
+            fi
             _print_stopped_status "$profile"
             return 0
         fi
@@ -1106,16 +1160,17 @@ function stop() {
     # explicit operation reserved for `./aixcl utils prune` / `prune --all`.
     # A slow/stuck container must never cause persistent data (Vault seal
     # state, Postgres databases, etc.) to be silently destroyed.
-    run_compose down --remove-orphans
-    "${DOCKER_BIN:-docker}" ps -q | xargs -r "${DOCKER_BIN:-docker}" stop
-
-    _print_stopped_status "$profile"
+    run_compose down --remove-orphans || true
+    # Stop ONLY AIXCL containers. This previously ran "ps -q | xargs stop",
+    # which stopped every running container on the host (#2126).
+    aixcl_running_containers | xargs -r "${DOCKER_BIN:-docker}" stop
 
     # Clean up pgAdmin configuration file for security
-    if [ -f "pgadmin-servers.json" ]; then
-        rm -f pgadmin-servers.json
+    if remove_pgadmin_config; then
         echo "   Cleaned up pgAdmin configuration file"
     fi
+
+    _print_stopped_status "$profile"
 }
 
 function restart() {
@@ -1152,38 +1207,43 @@ function restart() {
     # Check if remaining args are service names (not profile flags)
     # If they are valid service names, treat them as services to restart
     if [ ${#service_names[@]} -gt 0 ]; then
-        # Source common library for service validation
-        # shellcheck disable=SC1091
-        source "${SCRIPT_DIR}/lib/core/common.sh"
-
-        # Check if any remaining args are valid service names
+        # Validate into a SEPARATE list: appending to the list being
+        # iterated restarted every service twice and still acted on the
+        # invalid names it warned about (#2126). Duplicates are dropped.
+        local valid_services=()
+        local arg service_to_check
         for arg in "${service_names[@]}"; do
             # Resolve 'engine' alias to active INFERENCE_ENGINE
-            local service_to_check="$arg"
+            service_to_check="$arg"
             if [[ "$arg" == "engine" ]]; then
                 service_to_check="${INFERENCE_ENGINE:-ollama}"
             fi
 
-            if is_valid_service "$service_to_check"; then
-                service_names+=("$service_to_check")
-            else
+            if ! is_valid_service "$service_to_check"; then
                 echo "   Warning: '$arg' is not a valid service name, ignoring" >&2
+            elif ! _in_profile "$service_to_check" "${valid_services[@]}"; then
+                valid_services+=("$service_to_check")
             fi
         done
 
-        # If we found valid service names, restart only those services
-        if [ ${#service_names[@]} -gt 0 ]; then
-            echo "Restarting specific services: ${service_names[*]}"
-            for service in "${service_names[@]}"; do
-                # Call the service function to restart each service
-                service restart "$service" || {
-                    echo "[ ] Failed to restart service: $service" >&2
-                    return 1
-                }
-            done
-            echo "[x] Successfully restarted ${#service_names[@]} service(s)"
-            return 0
+        if [ ${#valid_services[@]} -eq 0 ]; then
+            echo "[ ] Error: no valid service names given" >&2
+            return 1
         fi
+
+        # Serialize with whole-stack operations (#1802)
+        acquire_stack_lock "stack restart ${valid_services[*]}" || return 1
+        echo "Restarting specific services: ${valid_services[*]}"
+        local service
+        for service in "${valid_services[@]}"; do
+            # Call the service function to restart each service
+            service restart "$service" || {
+                echo "[ ] Failed to restart service: $service" >&2
+                return 1
+            }
+        done
+        echo "[x] Successfully restarted ${#valid_services[@]} service(s)"
+        return 0
     fi
 
     # If no profile specified via command line, try to get from .env file
@@ -1191,16 +1251,11 @@ function restart() {
         local env_file
         env_file="${SCRIPT_DIR}/.env"
 
-        # Load .env file to check for PROFILE variable
-        if [ -f "$env_file" ]; then
-            # Read PROFILE from .env file
-            local env_profile
-            env_profile=$(grep -E "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null | head -1 | cut -d '=' -f2 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
-
-            if [ -n "$env_profile" ]; then
-                profile="$env_profile"
-                echo "   Using profile from .env file: $profile"
-            fi
+        local env_profile
+        env_profile="$(_read_env_profile)"
+        if [ -n "$env_profile" ]; then
+            profile="$env_profile"
+            echo "   Using profile from .env file: $profile"
         fi
 
         # If still no profile, show error
@@ -1245,26 +1300,10 @@ function restart() {
     fi
 
     # Save profile to .env file if it was specified via command line (and differs from .env)
-    if [ "$profile_specified" = true ]; then
-        local env_file="${SCRIPT_DIR}/.env"
-        if [ -f "$env_file" ]; then
-            local current_env_profile
-            current_env_profile=$(grep -E "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null | head -1 | cut -d '=' -f2 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
-            if [ "$current_env_profile" != "$profile" ]; then
-                # Update or add PROFILE in .env file
-                if grep -qE "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null; then
-                    # Update existing PROFILE line
-                    sed -i "s/^[[:space:]]*PROFILE[[:space:]]*=.*/PROFILE=$profile/" "$env_file"
-                else
-                    # Add PROFILE line at the end
-                    {
-                        echo ""
-                        echo "# Default profile for stack commands"
-                        echo "PROFILE=$profile"
-                    } >> "$env_file"
-                fi
-                echo "   Saved profile to .env file: $profile"
-            fi
+    if [ "$profile_specified" = true ] && [ -f "${SCRIPT_DIR}/.env" ]; then
+        if [ "$(_read_env_profile)" != "$profile" ]; then
+            _write_env_profile "$profile"
+            echo "   Saved profile to .env file: $profile"
         fi
     fi
 
@@ -1428,12 +1467,12 @@ function logs() {
                 follow=true
                 shift
                 ;;
-            [0-9]*)
-                tail_count="$1"
-                shift
-                ;;
             *)
-                service_name="$1"
+                if [[ "$1" =~ ^[0-9]+$ ]]; then
+                    tail_count="$1"
+                else
+                    service_name="$1"
+                fi
                 shift
                 ;;
         esac
@@ -1451,7 +1490,7 @@ function logs() {
             [ "$service" = "engine" ] && continue
 
             local actual_container
-            actual_container=$("${DOCKER_BIN:-docker}" ps --format "{{.Names}}" 2>/dev/null | grep -E "^${service}$|_[0-9a-f]+_${service}$|^[0-9a-f]+_${service}$" | head -1 || true)
+            actual_container=$(get_engine_container "$service")
 
             if [ -n "$actual_container" ]; then
                 found_any=true
@@ -1518,7 +1557,7 @@ function logs() {
     log_info "Fetching logs for $actual_service..."
 
     local actual_container
-    actual_container=$("${DOCKER_BIN:-docker}" ps -a --format "{{.Names}}" 2>/dev/null | grep -E "^${actual_service}$|_[0-9a-f]+_${actual_service}$|^[0-9a-f]+_${actual_service}$" | head -1)
+    actual_container=$("${DOCKER_BIN:-docker}" ps -a --format "{{.Names}}" 2>/dev/null | grep -E "$(aixcl_container_name_regex "$actual_service")" | head -1 || true)
 
     if [ -n "$actual_container" ]; then
         if [ "$follow" = true ]; then
@@ -1541,20 +1580,18 @@ function status() {
     # Profile library is sourced at script startup (lib/cli/profile.sh)
 
     # Get current profile from .env file
-    local current_profile=""
-    local env_file="${SCRIPT_DIR}/.env"
-    if [ -f "$env_file" ]; then
-        current_profile=$(grep -E "^[[:space:]]*PROFILE[[:space:]]*=" "$env_file" 2>/dev/null | head -1 | cut -d '=' -f2 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
-    fi
+    local current_profile
+    current_profile="$(_read_env_profile)"
 
     # Determine overall status (Running/Stopped)
     local overall_status="Stopped"
-    # Join ALL_SERVICES with | for grep
-    local all_services_pattern
-    all_services_pattern=$(IFS="|"; echo "${ALL_SERVICES[*]}")
-    if "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" | grep -qE "$CONTAINER_NAME|$all_services_pattern"; then
+    if [ -n "$(aixcl_running_containers)" ]; then
         overall_status="Running"
     fi
+
+    # One snapshot of running container names for every per-service check
+    local running_names
+    running_names=$("${DOCKER_BIN:-docker}" ps --format '{{.Names}}' 2>/dev/null || true)
 
     # Health counters
     total_services=0
@@ -1599,7 +1636,7 @@ function status() {
 
         # Check if container is currently running
         local container_running=false
-        if "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" | grep -q "^${container_name}$"; then
+        if grep -qx -- "$container_name" <<< "$running_names"; then
             container_running=true
         fi
 
@@ -1608,7 +1645,9 @@ function status() {
         local container_complete=false
         if [ "$health_check_type" = "one-shot" ] && [ "$container_running" = "false" ]; then
             local _exit_code
-            _exit_code=$("${DOCKER_BIN:-docker}" inspect --format '{{.State.ExitCode}}' "$container_name" 2>/dev/null)
+            # "|| true": an absent container makes inspect fail, which under
+            # errexit aborted the whole report mid-way (exit 125) (#2126)
+            _exit_code=$("${DOCKER_BIN:-docker}" inspect --format '{{.State.ExitCode}}' "$container_name" 2>/dev/null || true)
             if [ "$_exit_code" = "0" ]; then
                 container_complete=true
             fi
@@ -1678,7 +1717,7 @@ function status() {
                     # Endpoint responded with an error -- but a container still
                     # inside its healthcheck start window is starting, not failed
                     local _container_health
-                    _container_health=$("${DOCKER_BIN:-docker}" inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$container_name" 2>/dev/null)
+                    _container_health=$("${DOCKER_BIN:-docker}" inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$container_name" 2>/dev/null || true)
                     if [ "$_container_health" = "starting" ]; then
                         display_status="${ICON_WARNING:-⚠️}"
                         health_status=" (starting up)"
@@ -1778,11 +1817,11 @@ function status() {
     check_operational_service "Node Exporter" "node-exporter" "node-exporter" "status_var" "NODE_EXPORTER_STATUS"
 
     # shellcheck disable=SC2034
-    POSTSRES_EXPORTER_STATUS=$(curl --connect-timeout 2 -s -o /dev/null -w "%{http_code}" http://127.0.0.1:9187/metrics 2>/dev/null || true)
-    check_operational_service "Postgres Exporter" "postgres-exporter" "postgres-exporter" "status_var" "POSTSRES_EXPORTER_STATUS"
+    POSTGRES_EXPORTER_STATUS=$(curl --connect-timeout 2 -s -o /dev/null -w "%{http_code}" http://127.0.0.1:9187/metrics 2>/dev/null || true)
+    check_operational_service "Postgres Exporter" "postgres-exporter" "postgres-exporter" "status_var" "POSTGRES_EXPORTER_STATUS"
 
     if is_operational_in_profile "nvidia-gpu-exporter"; then
-        if "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" | grep -q "^nvidia-gpu-exporter$"; then
+        if grep -qx -- "nvidia-gpu-exporter" <<< "$running_names"; then
             # shellcheck disable=SC2034
             NVIDIA_GPU_EXPORTER_STATUS=$(curl --connect-timeout 2 -s -o /dev/null -w "%{http_code}" http://127.0.0.1:9445/metrics 2>/dev/null || true)
             check_service_status "NVIDIA GPU Exporter" "nvidia-gpu-exporter" "status_var" "NVIDIA_GPU_EXPORTER_STATUS"

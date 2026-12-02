@@ -23,7 +23,7 @@ container_start() {
     set_compose_cmd
 
     # Check if already running
-    if "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" | grep -qE "^${container_name}$|_[0-9a-f]+_${container_name}$|^[0-9a-f]+_${container_name}$"; then
+    if is_container_running "$container_name"; then
         log_info "Service '$service' is already running."
         return 0
     fi
@@ -35,7 +35,8 @@ container_start() {
 
     # Remove hash-prefixed containers directly
     local hash_prefixed
-    hash_prefixed=$("${DOCKER_BIN:-docker}" ps -a --format "{{.ID}} {{.Names}}" 2>/dev/null | grep -E "_${container_name}$|^[0-9a-f]+_${container_name}$" | awk '{print $1}') || true
+    hash_prefixed=$("${DOCKER_BIN:-docker}" ps -a --format "{{.ID}} {{.Names}}" 2>/dev/null \
+        | awk -v re="$(aixcl_container_name_regex "$container_name")" '$2 ~ re && $2 != name {print $1}' name="$container_name") || true
     if [ -n "$hash_prefixed" ]; then
         echo "$hash_prefixed" | while read -r container_id; do
             "${DOCKER_BIN:-docker}" rm -f "$container_id" 2>/dev/null || true
@@ -89,7 +90,7 @@ container_start() {
     sleep 2
 
     # Verify it's running
-    if "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" | grep -qE "^${container_name}$|_[0-9a-f]+_${container_name}$|^[0-9a-f]+_${container_name}$"; then
+    if is_container_running "$container_name"; then
         log_info "Service '$service' is now running."
     else
         log_warning "Service '$service' may not have started correctly. Check logs with: $0 stack logs $service"
@@ -111,8 +112,9 @@ container_stop() {
     local container_name
     container_name=$(get_container_name "$service")
 
-    # Check if running
-    if ! "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" | grep -q "^${container_name}$"; then
+    # Check if running -- same exact-or-hash-prefixed match as container_start,
+    # so a hash-prefixed container is stopped rather than reported absent
+    if ! is_container_running "$container_name"; then
         log_info "Service '$service' is not running."
         return 0
     fi
@@ -125,8 +127,7 @@ container_stop() {
         log_success "Successfully stopped service: $service"
 
         # Clean up pgAdmin config if stopping pgadmin
-        if [ "$service" = "pgadmin" ] && [ -f "pgadmin-servers.json" ]; then
-            rm -f pgadmin-servers.json
+        if [ "$service" = "pgadmin" ] && remove_pgadmin_config; then
             log_info "Cleaned up pgAdmin configuration file"
         fi
         return 0

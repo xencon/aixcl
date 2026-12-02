@@ -85,12 +85,19 @@ _app_provision_ensure_vault() {
 
 # -- Vault KV -------------------------------------------------------------------
 
+# Emit the Vault token header for "curl -H @file". printf is a shell
+# builtin, so the token never appears in any process's argv (a plain
+# -H "X-Vault-Token: ..." is readable by every host user via ps) (#2126).
+_app_provision_token_header() {
+    printf 'X-Vault-Token: %s\n' "${VAULT_TOKEN}"
+}
+
 # Read the app's KV entry and print "field<TAB>value" lines (empty if absent)
 _app_provision_kv_read() {
     local app_name="$1"
     local response
     response="$(curl -sf "${VAULT_ADDR}/v1/${_APP_PROVISION_KV_BASE}/${app_name}" \
-        -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null || true)"
+        -H @<(_app_provision_token_header) 2>/dev/null || true)"
     [ -z "$response" ] && return 0
     printf '%s' "$response" | python3 -c '
 import json, sys
@@ -119,7 +126,7 @@ for line in sys.stdin:
 print(json.dumps({"data": data}))
 ')"
     curl -sf -X POST "${VAULT_ADDR}/v1/${_APP_PROVISION_KV_BASE}/${app_name}" \
-        -H "X-Vault-Token: ${VAULT_TOKEN}" \
+        -H @<(_app_provision_token_header) \
         -H "Content-Type: application/json" \
         -d "$payload" >/dev/null
 }
@@ -299,5 +306,5 @@ _app_provision_show_secrets() {
 export -f _app_provision _app_provision_required _app_provision_show_secrets
 export -f _app_provision_secret_names _app_provision_valid_ident _app_provision_valid_secret_name
 export -f _app_provision_generate_secret _app_provision_ensure_vault
-export -f _app_provision_kv_read _app_provision_kv_write
+export -f _app_provision_kv_read _app_provision_kv_write _app_provision_token_header
 export -f _app_provision_volume_name _app_provision_render_secret _app_provision_postgres

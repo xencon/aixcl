@@ -10,12 +10,10 @@ source "${SCRIPT_DIR}/tests/lib/test-framework.sh"
 
 log_test_start "test-03-stack-status"
 
-# Test: Stack status command reports cleanly. `aixcl stack status` exits
-# non-zero when the stack is stopped -- that's a state signal, not a command
-# failure, so a plain assert_command_success would spuriously fail here.
-# Only exit 0 is unconditionally accepted; any other exit is only accepted
-# if the output actually reports "Status: Stopped" (proves the command ran
-# and reported cleanly rather than crashing for an unrelated reason).
+# Test: Stack status command reports cleanly and exits 0 in every state.
+# A stopped stack previously exited 125: a failing "inspect" of an absent
+# container aborted the report under errexit before the bootstrap lines and
+# health summary were printed. That was a crash, not a state signal (#2126).
 set +e
 STATUS_OUTPUT=$("${SCRIPT_DIR}/aixcl" stack status 2>&1)
 STATUS_EXIT=$?
@@ -23,12 +21,19 @@ set -e
 
 if [ "$STATUS_EXIT" -eq 0 ]; then
     log_test_pass "Stack status command succeeds"
-elif echo "$STATUS_OUTPUT" | grep -q "Status: Stopped"; then
-    log_test_pass "Stack status command succeeds (stopped state, exit $STATUS_EXIT)"
 else
-    log_test_fail "Stack status command failed unexpectedly (exit $STATUS_EXIT)"
-    echo "  Output:"
-    echo "$STATUS_OUTPUT" | head -5 | sed 's/^/    /'
+    log_test_fail "Stack status command failed (exit $STATUS_EXIT)"
+    echo "  Output (last lines):"
+    echo "$STATUS_OUTPUT" | tail -5 | sed 's/^/    /'
+    exit 1
+fi
+
+# Test: The report is complete in every state -- the summary line is the
+# last thing status prints, so its presence proves no early abort
+if echo "$STATUS_OUTPUT" | grep -qE "^Services: [0-9]+/[0-9]+ healthy"; then
+    log_test_pass "Services summary line present"
+else
+    log_test_fail "Services summary line missing -- status report was cut short"
     exit 1
 fi
 
@@ -36,15 +41,6 @@ fi
 # (regression for issue #1377 -- bootstrap containers showed as red despite exit 0)
 if echo "$STATUS_OUTPUT" | grep -q "Status: Running"; then
     log_info "Stack is running -- asserting bootstrap container health"
-
-    # Test: Overall summary line is present (only meaningful when running --
-    # the stopped-state output has no per-service health summary to report)
-    if echo "$STATUS_OUTPUT" | grep -qE "^Services: [0-9]+/[0-9]+ healthy"; then
-        log_test_pass "Services summary line present"
-    else
-        log_test_fail "Services summary line missing from stack status output"
-        exit 1
-    fi
 
     for bootstrap in \
         "Vault Agent Bootstrap (Postgres)" \
