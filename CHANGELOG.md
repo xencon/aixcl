@@ -5,6 +5,27 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.75] - 2026-12-02
+
+### Summary
+
+Hardening release: every stack service now listens on localhost only, test state backups live outside the repository and clean up after themselves, and a new check keeps the repository client-agnostic.
+
+### Upgrade Notes
+
+- [x] **Stack services are reachable from this machine only**: every service binds to `127.0.0.1` instead of all interfaces, and the Alertmanager cluster port is disabled. Anything reaching the stack from another host (including a browser on a WSL2 host using a non-localhost address) now needs an SSH tunnel or a reverse proxy. Clients on the same machine are unaffected.
+- [x] **Ollama listens on `127.0.0.1:11434`**: the address is set in the compose file, so an `OLLAMA_HOST` value in `.env` does not change it. Clients on the same machine keep using `http://localhost:11434`.
+- [x] **Test backups moved**: test runs keep their state backups in `~/.local/state/aixcl/test-backups` (override with `AIXCL_TEST_BACKUP_DIR`) instead of `tests/.backup/`, and delete each one after a successful restore. Old `tests/.backup/` contents can be removed.
+
+### Changed
+
+- [x] **Client-agnostic repository text (closes #2143)**: docs, governance, skills, rules and tools describe interfaces (MCP-compatible, OpenAI-API-compatible) instead of naming AI coding client products. The new `./aixcl checks client-names` enforces it in `checks all`, the pre-commit hook and CI.
+
+### Fixed
+
+- [x] **Bind every stack service to localhost (closes #2135)**: Ollama, Prometheus, Grafana, Loki, cAdvisor, node exporter, GPU exporter and PostgreSQL exporter listened on all interfaces under host networking. Verified live: 0 all-interface listeners with 21/21 services healthy and Prometheus targets up.
+- [x] **Keep test state backups out of the repository (closes #2136)**: a commit made while tests were running failed the pre-commit generated-files check because backups sat in `tests/.backup/`. A failed restore now keeps its backup and reports it. Verified live: `./aixcl test command` 10/10 leaving 0 backups, and the pre-commit check passed mid-run.
+
 ## [v1.1.74] - 2026-12-02
 
 ### Summary
