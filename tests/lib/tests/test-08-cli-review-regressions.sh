@@ -145,4 +145,31 @@ HOME="$fake_home" install_completion >/dev/null 2>&1
 check "unterminated block leaves the rest of .bashrc intact" \
     grep -q '^export E=5$' "${fake_home}/.bashrc"
 
+# ---------------------------------------------------------------------------
+# Finding 17: a profile starts only its own services. Every compose
+# depends_on target of a profile service must itself be in the profile
+# (bld lacked vault-agent-grafana-bootstrap, which compose then started
+# behind the profile's back), and the directly-run Vault sidecars follow
+# the profile (bld must not get vault-agent-openwebui)
+# ---------------------------------------------------------------------------
+for _p in bld sys; do
+    _missing="$(get_profile_services_for_profile "$_p" | python3 -c '
+import sys, yaml
+profile = set(sys.stdin.read().split())
+with open(sys.argv[1]) as f:
+    services = yaml.safe_load(f)["services"]
+missing = set()
+for name in profile & set(services):
+    deps = services[name].get("depends_on") or []
+    missing |= set(deps) - profile
+print(" ".join(sorted(missing)))
+' "${_REPO_DIR}/services/docker-compose.yml")"
+    check "${_p}: every compose dependency is in the profile (missing: ${_missing:-none})" \
+        [ -z "$_missing" ]
+done
+check "bld sidecars are vault-agent-postgres only" \
+    [ "$(_get_vault_sidecar_agents bld | tr '\n' ' ')" = "vault-agent-postgres " ]
+check "sys sidecars include vault-agent-openwebui" \
+    grep -qx vault-agent-openwebui < <(_get_vault_sidecar_agents sys)
+
 log_test_pass "CLI review regressions covered"

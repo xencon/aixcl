@@ -865,8 +865,11 @@ function start() {
                 # exactly the hash instability that recreates running services
                 # (see #1788). Flags mirror the compose definitions.
                 echo "Starting Vault sidecar agents..."
-                local _sidecar
-                for _sidecar in vault-agent-postgres vault-agent-openwebui; do
+                # Only the sidecars in the active profile: bld has no Open
+                # WebUI, so it must not get vault-agent-openwebui (#2126).
+                local _sidecar _profile_sidecars=()
+                readarray -t _profile_sidecars < <(_get_vault_sidecar_agents "$profile")
+                for _sidecar in "${_profile_sidecars[@]}"; do
                     local _sc_script _sc_args
                     case "$_sidecar" in
                         vault-agent-postgres)
