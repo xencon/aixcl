@@ -62,16 +62,24 @@ check_threat_level() {
 check_basic_threat_indicators() {
   local threat_score=0
 
-  # Check for failed authentication attempts
+  # PostgreSQL logs to stderr only (#2101), so read the last day of the
+  # container log instead of files under /var/log/postgresql
+  local pg_bin pg_log
+  pg_bin="${DOCKER_BIN:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}"
+  pg_log=$("$pg_bin" logs --since 24h postgres 2>&1 || true)
+
+  # Check for failed authentication attempts. grep -c already prints 0 on
+  # no match; "|| true" only absorbs its exit status (an "|| echo 0"
+  # fallback would produce a two-line value)
   local failed_auths
-  failed_auths=$(grep -c "authentication failed" /var/log/postgresql/*.log 2>/dev/null || echo "0")
+  failed_auths=$(grep -c "authentication failed" <<< "$pg_log" || true)
   if [[ "$failed_auths" -gt 10 ]]; then
     threat_score=$((threat_score + 30))
   fi
 
   # Check for unusual query patterns
   local suspicious_queries
-  suspicious_queries=$(grep -cE "(SELECT.*FROM.*password|DROP TABLE|DELETE FROM)" /var/log/postgresql/*.log 2>/dev/null || echo "0")
+  suspicious_queries=$(grep -cE "(SELECT.*FROM.*password|DROP TABLE|DELETE FROM)" <<< "$pg_log" || true)
   if [[ "$suspicious_queries" -gt 5 ]]; then
     threat_score=$((threat_score + 50))
   fi
