@@ -36,8 +36,10 @@ All services in `services/docker-compose.yml` use `network_mode: host`.
 
 ## Consequences
 
-- Services bind to 0.0.0.0 by default -- operators on non-trusted networks should
-  configure host firewall rules (`scripts/security/host-firewall.sh`).
+- Every service binds to 127.0.0.1, so host networking does not expose stack
+  ports beyond the host (#2135; earlier releases bound several services to
+  0.0.0.0). Host firewall rules (`scripts/security/host-firewall.sh`) remain
+  recommended as defense in depth, and for any app that binds 0.0.0.0.
 - The `extra_hosts: host.docker.internal` entry in some services is a compatibility
   shim for tools that expect Docker bridge networking -- it does not change the host
   networking mode.
