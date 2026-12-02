@@ -120,6 +120,11 @@ get_container_name() {
     esac
 }
 
+# NOTE on probes below: "cmd | grep -q pat" is unreliable under
+# "set -o pipefail" -- grep -q exits at the first match, the writer gets
+# SIGPIPE (141) and the pipeline reports failure even though the pattern
+# was found. Feed grep through process substitution instead (#2126).
+
 # Detect if NVIDIA GPU is available (hardware OR toolkit OR runtime)
 has_nvidia() {
      # Check for NVIDIA hardware via nvidia-smi
@@ -133,21 +138,21 @@ has_nvidia() {
      fi
 
      # Check for installation via package managers
-     if command -v dpkg >/dev/null 2>&1 && dpkg -l 2>/dev/null | grep -q nvidia-container-toolkit; then
+     if command -v dpkg >/dev/null 2>&1 && grep -q nvidia-container-toolkit < <(dpkg -l 2>/dev/null); then
          return 0
      fi
 
-     if command -v rpm >/dev/null 2>&1 && rpm -qa | grep -q nvidia-container-toolkit; then
+     if command -v rpm >/dev/null 2>&1 && grep -q nvidia-container-toolkit < <(rpm -qa 2>/dev/null); then
          return 0
      fi
 
      # Check for Docker/Podman configured with nvidia runtime
-     if ${DOCKER_BIN:-docker} info 2>/dev/null | grep -qi "nvidia"; then
+     if grep -qi "nvidia" < <(${DOCKER_BIN:-docker} info 2>/dev/null); then
          return 0
      fi
 
      # Check for hardware via pciutils (if available)
-     if command -v lspci >/dev/null 2>&1 && lspci | grep -qi "nvidia"; then
+     if command -v lspci >/dev/null 2>&1 && grep -qi "nvidia" < <(lspci 2>/dev/null); then
          return 0
      fi
 
@@ -172,16 +177,16 @@ has_nvidia_container_toolkit() {
      fi
 
      # Check for installation via package managers
-     if command -v dpkg >/dev/null 2>&1 && dpkg -l 2>/dev/null | grep -q nvidia-container-toolkit; then
+     if command -v dpkg >/dev/null 2>&1 && grep -q nvidia-container-toolkit < <(dpkg -l 2>/dev/null); then
          return 0
      fi
 
-     if command -v rpm >/dev/null 2>&1 && rpm -qa 2>/dev/null | grep -q nvidia-container-toolkit; then
+     if command -v rpm >/dev/null 2>&1 && grep -q nvidia-container-toolkit < <(rpm -qa 2>/dev/null); then
          return 0
      fi
 
       # Check for NVIDIA container runtime in Docker/Podman
-      if ${DOCKER_BIN:-docker} info 2>/dev/null | grep -qi "nvidia.*runtime"; then
+      if grep -qi "nvidia.*runtime" < <(${DOCKER_BIN:-docker} info 2>/dev/null); then
           return 0
       fi
 
@@ -211,29 +216,23 @@ is_arm64() {
 is_rootless() {
     # Check Docker
     if command -v docker >/dev/null 2>&1; then
-        if ${DOCKER_BIN:-docker} info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q "rootless"; then
+        if grep -q "rootless" < <(${DOCKER_BIN:-docker} info --format '{{.SecurityOptions}}' 2>/dev/null); then
             return 0
         fi
     fi
     # Check Podman
     if command -v podman >/dev/null 2>&1; then
-        if podman info --format '{{.Host.ServiceIsRootless}}' 2>/dev/null | grep -q "true"; then
+        if grep -q "true" < <(podman info --format '{{.Host.ServiceIsRootless}}' 2>/dev/null); then
             return 0
         fi
         # Fallback for older podman versions
-        if podman info --format '{{.Host.Rootless}}' 2>/dev/null | grep -q "true"; then
+        if grep -q "true" < <(podman info --format '{{.Host.Rootless}}' 2>/dev/null); then
             return 0
         fi
         # Fallback for Podman versions where Go template fields differ -- parse YAML output
-        if podman info 2>/dev/null | grep -q "rootless: true"; then
+        if grep -q "rootless: true" < <(podman info 2>/dev/null); then
             return 0
         fi
-    fi
-    # Fallback: check if we are not root but can run docker
-    if [ "$(id -u)" != "0" ] && command -v docker >/dev/null 2>&1; then
-        # If we can run ${DOCKER_BIN:-docker} ps without sudo, and it's not via a group, it might be rootless
-        # but the safest check is the info commands above.
-        :
     fi
     return 1
 }

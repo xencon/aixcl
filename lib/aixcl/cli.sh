@@ -60,7 +60,12 @@ COMMANDS
         yaml                                            yamllint over the repository
         compose                                         Compose file validation
         env                                             Environment prerequisites
+        pins                                            Container image pins
+        action-pins                                     GitHub Actions SHA pins
+        profiles                                        Profile/compose reconciliation
+        obfuscation                                     Shell obfuscation patterns
         pr-refs <file>                                  Issue/PR body reference style
+        pr-ready <pr-number>                            Merge gate for a PR and its issue
 
     test <suite> [--quick|--dry-run]
         all                                             Run every test suite
@@ -100,7 +105,6 @@ NOTES
     [*] ./aixcl restart is a shortcut for ./aixcl stack restart
     [*] See docs/architecture/governance/02_profiles.md for profile details
 EOF
-    exit 0
 }
 
 function install_completion() {
@@ -133,9 +137,21 @@ function install_completion() {
         echo "Cleaning up .bashrc..."
         local temp_bashrc
         temp_bashrc="$(mktemp)"
-        # Remove the entire completion block using sed
-        # Pattern: from "Added by aixcl installer" through the next standalone "fi"
-        sed '/Added by aixcl installer/,/^[[:space:]]*fi[[:space:]]*$/d' "$HOME/.bashrc" > "$temp_bashrc" || cp "$HOME/.bashrc" "$temp_bashrc"
+        # Remove the completion block: from "Added by aixcl installer"
+        # through the next standalone "fi". Lines after a marker are held
+        # back and only dropped once that "fi" is seen -- if it never
+        # appears they are printed unchanged. (A sed range deleted
+        # everything to end of file in that case (#2126).)
+        awk '
+            /Added by aixcl installer/ { holding = 1; held = $0; next }
+            holding {
+                held = held "\n" $0
+                if ($0 ~ /^[[:space:]]*fi[[:space:]]*$/) { holding = 0; held = "" }
+                next
+            }
+            { print }
+            END { if (holding) print held }
+        ' "$HOME/.bashrc" > "$temp_bashrc" || cp "$HOME/.bashrc" "$temp_bashrc"
 
         # Also remove any broken if/fi pairs where if contains aixcl but source was already removed
         # This handles the case where only "if ... then" and "fi" remain

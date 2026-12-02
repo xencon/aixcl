@@ -28,6 +28,13 @@ COMPOSE_WORKDIR="${SERVICES_DIR}"
 # Build docker-compose command with optional GPU and ARM overrides if present
 # Podman is preferred over Docker for rootless security
 set_compose_cmd() {
+    # Runtime, GPU and socket probes cost ~1.5s per call (podman info,
+    # nvidia-smi, dpkg -l, ...) and nothing they detect changes within one
+    # CLI invocation, so detect once per process (#2126).
+    if [ "${_AIXCL_COMPOSE_CMD_READY:-}" = "$$" ] && [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
+        return 0
+    fi
+
     local files=( -f "${SERVICES_DIR}/${COMPOSE_FILE}" )
 
     # Check for ARM64 architecture
@@ -106,6 +113,7 @@ set_compose_cmd() {
 
     COMPOSE_CMD=("${cmd[@]}" -p "aixcl" "${files[@]}")
     COMPOSE_WORKDIR="${SERVICES_DIR}"
+    _AIXCL_COMPOSE_CMD_READY="$$"
 
     # Set and export DOCKER_SOCK for use in docker-compose files
     DOCKER_SOCK=$(get_docker_sock)
@@ -231,15 +239,41 @@ run_compose() {
     return ${PIPESTATUS[0]:-0}
 }
 
+# Anchored ERE matching a container name for one service, or for an
+# alternation of services ("a|b|c"): the exact name, or the hash-prefixed
+# names podman-compose can leave behind ("a9f302029b81_ollama",
+# "proj_a9f302029b81_ollama"). Always anchored at both ends so unrelated
+# containers that merely contain a service name ("my-postgres") never match.
+aixcl_container_name_regex() {
+    printf '^([0-9a-f]+_|[A-Za-z0-9._-]*_[0-9a-f]+_)?(%s)$' "$1"
+}
+
+# Print the names of running containers that belong to the AIXCL stack.
+# Membership is by exact (anchored) service name, not substring and not
+# compose label: the Vault agents are started by direct container runs and
+# carry no compose project label (#2126).
+aixcl_running_containers() {
+    local svc names=()
+    for svc in "${ALL_SERVICES[@]}"; do
+        [ "$svc" = "engine" ] && continue
+        names+=("$svc")
+    done
+    local alternation
+    alternation=$(IFS='|'; echo "${names[*]}")
+    "${DOCKER_BIN:-docker}" ps --format '{{.Names}}' 2>/dev/null \
+        | grep -E "$(aixcl_container_name_regex "$alternation")" || true
+}
+
 # Check if a container is running (handles both exact name and hash-prefixed names)
 is_container_running() {
     local container_name="$1"
-    # Check for exact match or hash-prefixed match (e.g., "a9f302029b81_ollama")
-    ${DOCKER_BIN:-docker} ps --format "{{.Names}}" 2>/dev/null | grep -qE "^${container_name}$|_[0-9a-f]+_${container_name}$|^[0-9a-f]+_${container_name}$"
+    grep -qE "$(aixcl_container_name_regex "$container_name")" \
+        < <("${DOCKER_BIN:-docker}" ps --format "{{.Names}}" 2>/dev/null)
 }
 
 # Get the actual engine container name (handles hash-prefixed containers)
 get_engine_container() {
     local engine="$1"
-    ${DOCKER_BIN:-docker} ps --format "{{.Names}}" 2>/dev/null | grep -E "^${engine}$|_[0-9a-f]+_${engine}$|^[0-9a-f]+_${engine}$" 2>/dev/null | head -1 || true
+    "${DOCKER_BIN:-docker}" ps --format "{{.Names}}" 2>/dev/null \
+        | grep -E "$(aixcl_container_name_regex "$engine")" | head -1 || true
 }

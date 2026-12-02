@@ -5,6 +5,28 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.74] - 2026-12-02
+
+### Summary
+
+Hardening release: 27 CLI core and stack lifecycle review findings fixed and verified on a live stack, and PostgreSQL 18.7 with logging moved to stderr so the new image starts.
+
+### Upgrade Notes
+
+- [x] **PostgreSQL logs moved to the container log**: PostgreSQL no longer writes files under `/var/log/postgresql` inside the container (they were never persisted). Read them with `podman logs postgres` (or `docker logs postgres`).
+- [x] **`stack stop` only stops AIXCL containers**: the forced-shutdown fallback used to stop every running container on the host; it now stops only containers whose names exactly match an AIXCL service.
+- [x] **Exit codes**: an unknown `./aixcl` command now exits non-zero, and `./aixcl stack status` exits 0 and prints the full report whether the stack is running or stopped.
+- [x] **bld profile includes the Grafana bootstrap agent**: Grafana needs the password it writes on first start; `stack status` on bld now counts 16 services.
+
+### Changed
+
+- [x] **PostgreSQL 18.6 to 18.7 (closes #2122)**: Dependabot bump, made startable by the logging change below.
+
+### Fixed
+
+- [x] **PostgreSQL logs to stderr only (closes #2101)**: 18.7 ships `/var/log/postgresql` as `root:root 755`, so the server could not open its log file and exited, taking Open WebUI and the postgres exporter down. Log-file settings removed from both compose files; `rotate-credentials.sh` reads the container log instead. A stray comment inside the SSL compose `command:` block, which reached postgres as literal arguments, is removed. Verified live on 18.7: 21/21 healthy.
+- [x] **CLI core and stack lifecycle review findings (closes #2126)**: 27 findings. Security: manifest values quoted as inert data, Vault tokens kept out of argv, `.env` and the init marker owner-only, pgAdmin server list built with a JSON serializer. Correctness: anchored container matching (unrelated containers such as `my-postgres` are never treated as AIXCL), `stack status` no longer aborts under errexit, `stack restart` validates names and takes the stack lock, a failed image pull no longer aborts a start with cached images, profile-filtered start of Vault-dependent services and sidecars, no stale Vault image fallback. Every runtime finding verified on a live stack.
+
 ## [v1.1.73] - 2026-12-01
 
 ### Summary
