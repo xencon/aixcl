@@ -6,7 +6,7 @@
 | version       | 2.2 (tracks workflow evolution; subordinate to AGENTS.md v2.4)             |
 | scope         | all agents                                                                 |
 | priority      | high                                                                       |
-| compatibility | Claude Code, Cursor, Copilot, any MCP-compatible agent                     |
+| compatibility | Any AI coding client that reads AGENTS.md; any MCP-compatible agent        |
 
 Agents MUST read this file before performing any development work in this repository.
 This file is the single source of truth for workflow, formatting, and contribution rules.
@@ -364,9 +364,9 @@ Consult these before making architectural or structural decisions:
 
 ---
 
-## 8. Claude Code-specific notes
+## 8. Client configuration notes
 
-When working via Claude Code:
+For AI coding clients that load project configuration from `CLAUDE.md` and `.claude/`:
 
 - `CLAUDE.md` imports `AGENTS.md`, so the operating contract loads automatically every session
 - Rules under `.claude/rules/` are loaded automatically

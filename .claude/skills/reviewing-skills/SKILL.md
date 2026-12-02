@@ -7,7 +7,7 @@ description: >
   adds or changes a skill. Triggers on "review this skill", "audit skills",
   "lint SKILL.md", "skill feedback".
 argument-hint: <skill name, SKILL.md path, or 'all'>
-compatibility: Claude Code
+compatibility: Agent Skills open standard (any compatible client)
 metadata:
   category: maintenance
   version: "1.2"

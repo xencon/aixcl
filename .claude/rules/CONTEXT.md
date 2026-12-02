@@ -1,7 +1,7 @@
 # CONTEXT: .claude/rules/
 
-Behavioral constraint files loaded automatically by Claude Code for every
-session in this repository. Five files covering CI, formatting, security,
+Behavioral constraint files loaded automatically by AI coding clients that
+read `.claude/rules/`, for every session in this repository. Five files covering CI, formatting, security,
 workflow, and Discussions.
 
 ## Contents

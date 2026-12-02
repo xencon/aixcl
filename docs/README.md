@@ -64,4 +64,4 @@ These files are canonical and loaded by all agents:
 
 ## Agentic CLI Support
 
-This repository documents Claude Code as its agentic CLI. Tool-specific configuration lives in `.claude/`. The governance rules (Issue-First workflow, platform invariants) are defined in `AGENTS.md` and `DEVELOPMENT.md` and apply to any agent.
+This repository is client-agnostic: any AI coding client that reads `AGENTS.md` can work in it. Client configuration (rules, skills, commands) lives in `.claude/`. The governance rules (Issue-First workflow, platform invariants) are defined in `AGENTS.md` and `DEVELOPMENT.md` and apply to any agent.

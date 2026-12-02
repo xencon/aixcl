@@ -262,7 +262,7 @@ find . -type f -name "*.md" -exec sed -i 's/\r$//' {} \;
 The CI workflow automatically checks for CRLF line endings and will fail the build if any are found.
 
 **GitHub Code Quality Agent findings and automated fixes:**
-- Automated PRs from GitHub Code Quality (Copilot Autofix) may bypass the Issue-First workflow
+- Automated PRs from GitHub Code Quality's autofix may bypass the Issue-First workflow
 - These PRs should still be reviewed carefully before merging
 - After merging automated PRs, create a documentation issue to track the work completed
 - This ensures traceability even when automation creates PRs directly
@@ -271,7 +271,7 @@ The CI workflow automatically checks for CRLF line endings and will fail the bui
 
 ## Running the workflow with an AI coding agent
 
-A single agent runs this workflow end-to-end (issue, branch, commit, PR, assign and label). Use it from the repo root (for example with Claude Code, which loads `AGENTS.md` via `CLAUDE.md`) and approve `gh`/`git` tool calls when prompted. GPG-signed commits are always handed to the operator to run.
+A single agent runs this workflow end-to-end (issue, branch, commit, PR, assign and label). Use it from the repo root (for example with an AI coding client that loads `AGENTS.md` via `CLAUDE.md`) and approve `gh`/`git` tool calls when prompted. GPG-signed commits are always handed to the operator to run.
 
 ## Agent Instructions
 

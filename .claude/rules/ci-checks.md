@@ -73,7 +73,7 @@ All 11 workflows:
 | bash-ci.yml | PR + push | check-env, CRLF, ASCII markdown, check-ai-elisions |
 | quick-tests.yml | Push to dev (.sh files) | Security tests, bash -n, ./aixcl help |
 | security.yml | PR + push | ShellCheck (warning+, no SC1091), dependency review, gitleaks, shell obfuscation patterns, Action SHA pins |
-| documentation-checks.yml | PR + push | check-paths.sh, check-agents.sh, check-generated-files.sh, check-profiles.sh, yamllint, compose validate |
+| documentation-checks.yml | PR + push | check-paths.sh, check-agents.sh, check-client-names.sh, check-generated-files.sh, check-profiles.sh, yamllint, compose validate |
 | codeql.yml | PR + push | GitHub Actions workflow security (actions language only) |
 | integration-tests.yml | PR + push (main/dev) | Compose validation, engine and stack configuration tests |
 | dependency-review.yml | PR to main/dev | GitHub dependency review action |
@@ -85,14 +85,14 @@ All 11 workflows:
 ```bash
 # Full pre-PR check (paths, skill frontmatter, elisions, generated files,
 # ASCII, image and action pins, profile reconciliation, obfuscation,
-# yamllint, compose validation, environment)
+# client product names, yamllint, compose validation, environment)
 ./aixcl checks all
 
 # Shellcheck sweep (not part of checks all -- run before shell changes)
 shellcheck --severity=warning --exclude=SC1091 $(find . -name "*.sh" -not -path "./.git/*")
 
 # Individual checks
-./aixcl checks paths        # or: agents, elisions, generated, ascii, pins, action-pins, profiles, obfuscation, yaml, compose, env
+./aixcl checks paths        # or: agents, elisions, generated, ascii, pins, action-pins, profiles, obfuscation, client-names, yaml, compose, env
 ./aixcl checks pr-refs <body-file>
 ./aixcl checks pr-ready <pr-number>
 ```

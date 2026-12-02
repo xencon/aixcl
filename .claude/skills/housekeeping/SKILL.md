@@ -7,7 +7,7 @@ description: >
   release. Triggers on "housekeeping", "start day", "what's the status",
   "where did we leave off", "repo health check".
 argument-hint: <optional: 'all' or specific step numbers>
-compatibility: Claude Code
+compatibility: Agent Skills open standard (any compatible client)
 metadata:
   category: maintenance
   version: "3.3"
@@ -41,7 +41,7 @@ mistakes:** [references/step-commands.md](references/step-commands.md).
 | # | Step | What it checks | Checklist |
 |---|------|-----------------|-----------|
 | 0 | Read memory | MEMORY.md index + files relevant to open work | in-progress work, blockers, last-session recommendations noted |
-| 1 | Mechanical sweep | `./aixcl checks all` -- paths, skill frontmatter, elisions, generated/dated files, ascii, image and action pins, profiles, obfuscation, yaml, compose, env | all checks green |
+| 1 | Mechanical sweep | `./aixcl checks all` -- paths, skill frontmatter, elisions, generated/dated files, ascii, image and action pins, profiles, obfuscation, client-names, yaml, compose, env | all checks green |
 | 2 | Branch hygiene | Stale merged branches; `origin/dev` vs `upstream/dev` sync | no stale branches; forks in sync |
 | 3 | Issue/PR hygiene | Open issues missing `component:*`; open PRs missing an assignee | all labeled/assigned or flagged |
 | 4 | Line endings | CRLF in tracked files | none found |
