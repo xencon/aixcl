@@ -51,4 +51,4 @@ unset PGPASSWORD
 unset POSTGRES_PASSWORD
 
 # --- Start the official postgres_exporter ---
-exec /bin/postgres_exporter
+exec /bin/postgres_exporter --web.listen-address=127.0.0.1:9187

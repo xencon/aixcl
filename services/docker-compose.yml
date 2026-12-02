@@ -24,7 +24,7 @@ services:
       - ../scripts/runtime/ollama-entrypoint.sh:/ollama-entrypoint.sh:ro
     entrypoint: ["/ollama-entrypoint.sh"]
     environment:
-      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_HOST=127.0.0.1:11434
       # Performance tuning for parallel model queries (configured via .env)
       # NOTE: KV-cache memory scales as context length x parallel slots.
       # Defaults are sized for a single coding agent with a large
@@ -485,6 +485,7 @@ services:
       - '--web.console.libraries=/etc/prometheus/console_libraries'
       - '--web.console.templates=/etc/prometheus/consoles'
       - '--web.enable-lifecycle'
+      - '--web.listen-address=127.0.0.1:9090'
     network_mode: host
     restart: unless-stopped
     deploy:
@@ -519,6 +520,8 @@ services:
       - '--config.file=/etc/alertmanager/alertmanager.yml'
       - '--storage.path=/alertmanager'
       - '--web.listen-address=127.0.0.1:9093'
+      # Single instance: no HA gossip listener on 9094 (#2135)
+      - '--cluster.listen-address='
     network_mode: host
     restart: unless-stopped
     deploy:
@@ -553,6 +556,7 @@ services:
       # NOTE: No GF_SECURITY_ADMIN_USER or GF_SECURITY_ADMIN_PASSWORD here -- Grafana
       # will prompt for first-time admin creation when neither is set.
       - GF_SERVER_HTTP_PORT=3000
+      - GF_SERVER_HTTP_ADDR=127.0.0.1
       # Preinstalled bundled plugins (elasticsearch, zipkin) try to self-update
       # on every boot and fail under cap_drop ALL; none are used by our
       # provisioning, and all versions stay pinned to the image (#1944)
@@ -609,6 +613,7 @@ services:
           memory: 128M
     command:
       - '--port=8081'
+      - '--listen_ip=127.0.0.1'
       - '--docker_only=true'
 
   node-exporter:
@@ -628,6 +633,7 @@ services:
       - /sys:/host/sys:ro
       - /:/rootfs:ro
     command:
+      - '--web.listen-address=127.0.0.1:9100'
       - '--path.procfs=/host/proc'
       - '--path.rootfs=/rootfs'
       - '--path.sysfs=/host/sys'
@@ -689,7 +695,7 @@ services:
       - no-new-privileges:true
     network_mode: host
     restart: unless-stopped
-    command: ["--web.listen-address=:9445"]
+    command: ["--web.listen-address=127.0.0.1:9445"]
     deploy:
       resources:
         limits:
