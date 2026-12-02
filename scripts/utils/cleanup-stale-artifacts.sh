@@ -71,6 +71,17 @@ if [[ -d "tests/.backup" ]]; then
     done < <(find tests/.backup -type d -name "test-*" -mtime +7 -print0 2>/dev/null || true)
 fi
 
+# Test backups now live outside the repo (#2136); only failed restores
+# leave one behind. Prune those after 7 days too.
+TEST_BACKUP_ROOT="${AIXCL_TEST_BACKUP_DIR:-${XDG_STATE_HOME:-${HOME}/.local/state}/aixcl/test-backups}"
+if [[ -d "$TEST_BACKUP_ROOT" ]]; then
+    while IFS= read -r -d '' dir; do
+        dry_run_echo "$dir"
+        remove_if_not_dry_run "$dir"
+        ((REMOVED_COUNT++)) || true
+    done < <(find "$TEST_BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +7 -print0 2>/dev/null || true)
+fi
+
 # Clean up old test result files older than 7 days
 log "Checking for old test result files..."
 while IFS= read -r -d '' file; do
