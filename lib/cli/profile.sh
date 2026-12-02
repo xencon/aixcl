@@ -92,6 +92,21 @@ for name in sorted(data.get("services", {}).keys()):
     comm -12 <(printf '%s\n' "$all_agents" | sort) <(printf '%s\n' "$active_services" | sort)
 }
 
+# Print the long-running Vault sidecar agents that belong to a profile, one
+# per line. stack start launches these by direct container run (not compose),
+# so membership must be checked here: the sidecar loop previously started
+# vault-agent-openwebui under bld, which has no Open WebUI (#2126).
+_get_vault_sidecar_agents() {
+    local profile="$1"
+    local active_services sidecar
+    active_services=" $(get_profile_services_for_profile "$profile") "
+    for sidecar in vault-agent-postgres vault-agent-openwebui; do
+        case "$active_services" in
+            *" ${sidecar} "*) echo "$sidecar" ;;
+        esac
+    done
+}
+
 # Profile service mappings (Docker-managed services only)
 # Each profile includes runtime core services plus profile-specific services.
 # NOTE: This is now a function to ensure INFERENCE_ENGINE is read after .env loading
@@ -112,7 +127,7 @@ get_profile_services_for_profile() {
     local engine="${INFERENCE_ENGINE:-ollama}"
     case "$profile" in
         bld)
-            echo "$engine vault postgres prometheus alertmanager grafana loki cadvisor node-exporter postgres-exporter nvidia-gpu-exporter blackbox-exporter json-exporter vault-agent-postgres vault-agent-postgres-bootstrap"
+            echo "$engine vault postgres prometheus alertmanager grafana loki cadvisor node-exporter postgres-exporter nvidia-gpu-exporter blackbox-exporter json-exporter vault-agent-postgres vault-agent-postgres-bootstrap vault-agent-grafana-bootstrap"
             ;;
         sys)
             echo "$engine vault open-webui postgres pgadmin prometheus alertmanager grafana loki cadvisor node-exporter postgres-exporter nvidia-gpu-exporter blackbox-exporter json-exporter vault-agent-postgres vault-agent-openwebui vault-agent-postgres-bootstrap vault-agent-openwebui-bootstrap vault-agent-pgadmin-bootstrap vault-agent-grafana-bootstrap"
