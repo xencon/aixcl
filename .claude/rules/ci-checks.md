@@ -79,7 +79,7 @@ All 12 workflows:
 | core-containers.yml | PR touching services, service scripts or config (main/dev) + manual dispatch | Starts the bld profile through the real CLI with a throwaway GPG key; checks all services healthy, no container outside bld, Vault unsealed, PostgreSQL login, Ollama API (no model loaded) |
 | dependency-review.yml | PR to main/dev | GitHub dependency review action |
 | commit-signature-check.yml | Push to main/dev | GPG signature presence (reporting only, non-blocking) |
-| close-linked-issues.yml | PR to dev closed | Closes issues linked from the merged PR body |
+| close-linked-issues.yml | Push to dev (xencon/aixcl only) | Closes issues linked from the body of the merged PR that produced the push |
 | release.yml | Tag push (v*) + manual dispatch | Builds and publishes the GitHub release (xencon/aixcl only; skipped on forks) |
 
 ## Running Checks Locally
