@@ -9,6 +9,17 @@ on:
       - 'aixcl'
       - '.github/workflows/**'
       - 'tests/**'
+  # Also on pull requests, so a shell-helper regression is reported
+  # before it merges, not after (#2140). Same paths as push.
+  pull_request:
+    branches:
+      - 'dev'
+      - 'main'
+    paths:
+      - '**.sh'
+      - 'aixcl'
+      - '.github/workflows/**'
+      - 'tests/**'
   workflow_dispatch:
 
 permissions:

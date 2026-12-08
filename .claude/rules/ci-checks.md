@@ -71,7 +71,7 @@ All 12 workflows:
 |----------|---------|------------|
 | pr-validation.yml | PR open/edit | Title format (Dependabot exempt), assignee, component label, body reference style |
 | bash-ci.yml | PR + push | check-env, CRLF, ASCII markdown, check-ai-elisions |
-| quick-tests.yml | Push to dev (.sh files) | Security tests, bash -n, ./aixcl help |
+| quick-tests.yml | PR to main/dev + push to dev (.sh, tests, workflow files) | Security tests, bash -n, ./aixcl help, library unit tests |
 | security.yml | PR + push | ShellCheck (warning+, no SC1091), dependency review, gitleaks, shell obfuscation patterns, Action SHA pins |
 | documentation-checks.yml | PR + push | check-paths.sh, check-agents.sh, check-client-names.sh, check-generated-files.sh, check-profiles.sh, yamllint, compose validate |
 | codeql.yml | PR + push | GitHub Actions workflow security (actions language only) |
