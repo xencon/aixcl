@@ -33,6 +33,7 @@ tests/
 |   +-- test-06-models-add-ollama.sh
 |   +-- test-07-models-list.sh
 |   +-- test-08-service-restart.sh
+|   +-- test-09-network-bindings.sh
 |   `-- test-99-stack-stop.sh
 `-- workflow-tests/
     +-- test-postgres-password-resync.sh
@@ -79,6 +80,7 @@ Validate individual CLI commands:
 | test-06-models-add-ollama | `models add qwen2.5-coder:0.5b` | Add ollama model |
 | test-07-models-list | `models list` | List installed models |
 | test-08-service-restart | `service restart ollama` | Restart a service |
+| test-09-network-bindings | `stack status` + `ss` | No AIXCL listener on all interfaces (compared with the baseline test-02 records) |
 | test-99-stack-stop | `stack stop` | Stop all services |
 
 ### Workflow Tests (`workflow-tests/`)
