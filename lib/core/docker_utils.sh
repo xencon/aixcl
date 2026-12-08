@@ -288,31 +288,47 @@ aixcl_stale_containers() {
 }
 
 # Remove every stale AIXCL container (see aixcl_stale_containers). Running
-# containers are never touched. Prints what it removes; returns 1 and names
-# the container if any removal fails, instead of hiding it (#2161).
+# containers are never touched. Compose depends_on becomes a hard container
+# dependency, and the engine refuses to remove a container while one that
+# depends on it still exists (postgres before postgres-exporter, vault
+# before its agents), so removal runs in passes until everything is gone or
+# a pass removes nothing. Prints what it removes; returns 1 and names each
+# container it could not remove, instead of hiding it (#2161).
 aixcl_remove_stale_containers() {
     local bin="${DOCKER_BIN:-docker}"
-    local entry name failed=0 list_args
-    while IFS= read -r entry; do
-        [ -n "$entry" ] || continue
-        if [[ "$entry" == storage:* ]]; then
-            name="${entry#storage:}"
-            "$bin" rm --storage "$name" >/dev/null 2>&1 || true
-            list_args=(ps -a --external)
-        else
-            name="$entry"
-            "$bin" rm -f "$name" >/dev/null 2>&1 || true
-            list_args=(ps -a)
-        fi
-        if "$bin" "${list_args[@]}" --format '{{.Names}}' 2>/dev/null | grep -qxF "$name"; then
-            echo "   Error: could not remove leftover container ${name}" >&2
-            echo "   Remove it manually: ${bin} rm -f ${name}" >&2
-            failed=1
-        else
-            echo "   Removed leftover container ${name}"
-        fi
-    done < <(aixcl_stale_containers)
-    return "$failed"
+    local entry name list_args removed pending=()
+    readarray -t pending < <(aixcl_stale_containers)
+    while [ "${#pending[@]}" -gt 0 ]; do
+        local left=()
+        removed=0
+        for entry in "${pending[@]}"; do
+            [ -n "$entry" ] || continue
+            if [[ "$entry" == storage:* ]]; then
+                name="${entry#storage:}"
+                "$bin" rm --storage "$name" >/dev/null 2>&1 || true
+                list_args=(ps -a --external)
+            else
+                name="$entry"
+                "$bin" rm -f "$name" >/dev/null 2>&1 || true
+                list_args=(ps -a)
+            fi
+            if "$bin" "${list_args[@]}" --format '{{.Names}}' 2>/dev/null | grep -qxF "$name"; then
+                left+=("$entry")
+            else
+                echo "   Removed leftover container ${name}"
+                removed=1
+            fi
+        done
+        pending=("${left[@]}")
+        [ "$removed" -eq 1 ] || break
+    done
+    [ "${#pending[@]}" -eq 0 ] && return 0
+    for entry in "${pending[@]}"; do
+        name="${entry#storage:}"
+        echo "   Error: could not remove leftover container ${name}" >&2
+        echo "   Remove it manually: ${bin} rm -f ${name}" >&2
+    done
+    return 1
 }
 
 # Check if a container is running (handles both exact name and hash-prefixed names)

@@ -27,6 +27,7 @@ log_test_start "test-13-stale-containers"
 #   stuck     -- names rm refuses to remove
 export STUB_DIR="${_tmp_dir}/state"
 mkdir -p "$STUB_DIR"
+: > "${STUB_DIR}/deps"
 mkdir -p "${_tmp_dir}/bin"
 cat > "${_tmp_dir}/bin/podman" <<'EOF'
 #!/usr/bin/env bash
@@ -44,6 +45,12 @@ case "$1" in
     rm)
         name="${!#}"
         grep -qxF "$name" "$s/stuck" && exit 1
+        # Refuse while a container that depends on this one still exists,
+        # as Podman does for compose depends_on ("dependent:dependency")
+        while IFS=: read -r dependent dependency; do
+            [ "$dependency" = "$name" ] || continue
+            cat "$s/running" "$s/exited" | grep -qxF "$dependent" && exit 1
+        done < "$s/deps"
         if [ "$2" = "--storage" ]; then f=storage; else f=exited; fi
         grep -vxF "$name" "$s/$f" > "$s/tmp" || true
         mv "$s/tmp" "$s/$f"
@@ -88,6 +95,26 @@ expect_eq "Running unrelated container untouched" "my-postgres" "$(cat "${STUB_D
 grep -q "Removed leftover container vault-agent-grafana-bootstrap" "${_tmp_dir}/out" \
     && log_success "Each removal is reported" \
     || { log_error "Removal not reported"; exit 1; }
+
+# Dependency order (the live #2161 failure): with compose depends_on,
+# alphabetical removal hits postgres before postgres-exporter and vault
+# before its agents; passes must still remove everything
+printf '%s\n' postgres-exporter:postgres postgres:vault-agent-postgres-bootstrap \
+    vault-agent-postgres-bootstrap:vault vault-agent-postgres:vault > "${STUB_DIR}/deps"
+set_state "" "postgres postgres-exporter vault vault-agent-postgres vault-agent-postgres-bootstrap" "" ""
+rc=0
+aixcl_remove_stale_containers > "${_tmp_dir}/out" 2>&1 || rc=$?
+expect_eq "Dependent containers: all removed in passes" "0:" "${rc}:$(cat "${STUB_DIR}/exited")"
+grep -q "Error" "${_tmp_dir}/out" \
+    && { log_error "Transient dependency failure reported as an error"; exit 1; } \
+    || log_success "No error reported for an order-only failure"
+
+# A dependency held by a RUNNING container cannot be removed: reported
+set_state "postgres-exporter" "postgres" "" ""
+rc=0
+aixcl_remove_stale_containers > "${_tmp_dir}/out" 2>&1 || rc=$?
+expect_eq "Dependency held by a running container: returns 1" "1" "$rc"
+: > "${STUB_DIR}/deps"
 
 # Partial stack: running AIXCL containers are never stale
 set_state "ollama vault" "postgres" "" ""
