@@ -155,7 +155,7 @@ check_elision_markers() {
         added="${line#+}"
         while IFS= read -r pattern; do
             [ -z "$pattern" ] && continue
-            if echo "$added" | grep -qiE "$pattern"; then
+            if grep -qiE "$pattern" <<< "$added"; then
                 error "$file: added line looks like an AI elision placeholder:"
                 echo "    ${added}" >&2
                 found=1

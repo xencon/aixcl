@@ -41,7 +41,7 @@ log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 
 # Check if Vault container is running
 check_container() {
-    if ${DOCKER_BIN:-docker} ps --format "{{.Names}}" 2>/dev/null | grep -q "^vault$"; then
+    if grep -q "^vault$" < <(${DOCKER_BIN:-docker} ps --format "{{.Names}}" 2>/dev/null); then
         echo -e "Container Status:     ${GREEN}Running${NC} (${DOCKER_BIN:-docker})"
         return 0
     else
@@ -85,7 +85,7 @@ check_database_engine() {
     secrets=$(curl -sf "${VAULT_ADDR}/v1/sys/mounts" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null | jq -r '.data | keys[]' 2>/dev/null || true)
 
-    if echo "$secrets" | grep -q "^database/"; then
+    if grep -q "^database/" <<< "$secrets"; then
         echo -e "Database Engine:      ${GREEN}Enabled${NC}"
         return 0
     else
@@ -173,7 +173,7 @@ check_approle() {
     auths=$(curl -sf "${VAULT_ADDR}/v1/sys/auth" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null | jq -r '.data | keys[]' 2>/dev/null || true)
 
-    if echo "$auths" | grep -q "approle/"; then
+    if grep -q "approle/" <<< "$auths"; then
         echo -e "AppRole Auth:         ${GREEN}Enabled${NC}"
         return 0
     else

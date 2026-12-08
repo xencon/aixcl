@@ -82,7 +82,7 @@ main() {
         # states -- surface that instead of a generic retry-suggesting message
         # (#2051: a stale .security/vault-keys.gpg vs. a reset/restored
         # aixcl-vault-data volume produces exactly this signature).
-        if echo "$last_response" | grep -q "cipher: message authentication failed"; then
+        if grep -q "cipher: message authentication failed" <<< "$last_response"; then
             log_error "These unseal keys do not match this Vault instance's data."
             log_error "  ${VAULT_KEYS_FILE} was likely generated for a different"
             log_error "  initialization of the aixcl-vault-data volume."

@@ -46,7 +46,7 @@ log_success "Emergency mode file created"
 echo ""
 log_warning "Preserving evidence..."
 mkdir -p "$PROJECT_ROOT/.security/evidence/$(date +%Y%m%d-%H%M%S)"
-cp -r "$PROJECT_ROOT/.audit/actions/"* "$PROJECT_ROOT/.security/evidence/$(date +%Y%m%d-%H%M%S)/" 2>/dev/null || true
+cp -R "$PROJECT_ROOT/.audit/actions/"* "$PROJECT_ROOT/.security/evidence/$(date +%Y%m%d-%H%M%S)/" 2>/dev/null || true
 
 # Database backup
 echo ""

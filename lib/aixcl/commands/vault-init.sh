@@ -176,7 +176,7 @@ load_vault_token() {
 # ---------------------------------------------------------------------------
 
 is_vault_running() {
-    ${DOCKER_BIN:-podman} ps --format "{{.Names}}" | grep -q "^vault$"
+    grep -q "^vault$" < <(${DOCKER_BIN:-podman} ps --format "{{.Names}}")
 }
 
 # Returns true if the Vault HTTP API is responding (even when sealed/uninitialized)
@@ -409,7 +409,7 @@ vault_unseal_if_needed() {
         # states -- surface that instead of a generic retry-suggesting message
         # (#2051: a stale .security/vault-keys.gpg vs. a reset/restored
         # aixcl-vault-data volume produces exactly this signature).
-        if echo "$last_response" | grep -q "cipher: message authentication failed"; then
+        if grep -q "cipher: message authentication failed" <<< "$last_response"; then
             log_error "These unseal keys do not match this Vault instance's data."
             log_error "  ${VAULT_KEYS_FILE} was likely generated for a different"
             log_error "  initialization of the aixcl-vault-data volume."
@@ -435,7 +435,7 @@ is_kv_enabled() {
     local secrets
     secrets=$(curl -sf "${VAULT_ADDR}/v1/sys/mounts" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null | jq -r '.data | keys[]' 2>/dev/null || true)
-    echo "$secrets" | grep -q "^kv/"
+    grep -q "^kv/" <<< "$secrets"
 }
 
 enable_kv_engine() {
@@ -500,7 +500,7 @@ init_bootstrap_passwords() {
         log_error "  Set them in .env or via environment variables."
         exit 1
     fi
-    if ! echo "$admin_email" | grep -qE '^[^@]+@[^@]+\.[^@]+$'; then
+    if ! grep -qE '^[^@]+@[^@]+\.[^@]+$' <<< "$admin_email"; then
         log_error "AIXCL_ADMIN_EMAIL (${admin_email}) does not appear valid."
         exit 1
     fi
@@ -562,7 +562,7 @@ is_database_enabled() {
     local secrets
     secrets=$(curl -sf "${VAULT_ADDR}/v1/sys/mounts" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null | jq -r '.data | keys[]' 2>/dev/null || true)
-    echo "$secrets" | grep -q "^database/"
+    grep -q "^database/" <<< "$secrets"
 }
 
 enable_database_engine() {
@@ -644,14 +644,14 @@ configure_postgres_connection() {
     rm -f /tmp/.vault-pg-config-resp.$$
     if [ "$http_code" -ge 400 ]; then
         log_error "Failed to configure PostgreSQL connection (HTTP ${http_code})"
-        if echo "$body" | grep -q "password authentication failed"; then
+        if grep -q "password authentication failed" <<< "$body"; then
             log_error "  Postgres rejected the password from Vault KV (bootstrap/postgres)."
             log_error "  This means Postgres's live admin password and Vault's stored"
             log_error "  bootstrap password have drifted apart -- typically because Vault"
             log_error "  was reset/reinitialized while the Postgres data volume was kept."
             log_error "  Reconcile them (e.g. ALTER ROLE to match Vault's KV value) before"
             log_error "  re-running vault init."
-        elif echo "$body" | grep -qE "connect: connection refused|no such host|dial tcp"; then
+        elif grep -qE "connect: connection refused|no such host|dial tcp" <<< "$body"; then
             log_error "  Postgres does not appear to be reachable at 127.0.0.1:5432."
             log_error "  Confirm the postgres container is running and healthy."
         else
@@ -763,7 +763,7 @@ is_approle_enabled() {
     local auths
     auths=$(curl -sf "${VAULT_ADDR}/v1/sys/auth" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null | jq -r '.data | keys[]' 2>/dev/null || true)
-    echo "$auths" | grep -q "^approle/"
+    grep -q "^approle/" <<< "$auths"
 }
 
 enable_approle_auth() {
@@ -792,7 +792,7 @@ is_audit_enabled() {
     local audits
     audits=$(curl -sf "${VAULT_ADDR}/v1/sys/audit" \
         -H "X-Vault-Token: ${VAULT_TOKEN}" 2>/dev/null | jq -r '.data | keys[]' 2>/dev/null || true)
-    echo "$audits" | grep -q "^file/"
+    grep -q "^file/" <<< "$audits"
 }
 
 enable_audit_logging() {
@@ -973,12 +973,12 @@ main() {
     # separate (longer) "container exists but isn't ready yet" wait.
     local _pg_exists_retries=15
     while [ "$_pg_exists_retries" -gt 0 ] \
-            && ! "${DOCKER_BIN:-podman}" ps --format "{{.Names}}" | grep -q "^postgres$"; do
+            && ! grep -q "^postgres$" < <("${DOCKER_BIN:-podman}" ps --format "{{.Names}}"); do
         sleep 2
         _pg_exists_retries=$((_pg_exists_retries - 1))
     done
 
-    if "${DOCKER_BIN:-podman}" ps --format "{{.Names}}" | grep -q "^postgres$"; then
+    if grep -q "^postgres$" < <("${DOCKER_BIN:-podman}" ps --format "{{.Names}}"); then
         wait_for_postgres || return 1
         enable_database_engine || return 1
         configure_postgres_connection || return 1
