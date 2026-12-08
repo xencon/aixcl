@@ -23,6 +23,7 @@ on:
       - "config/**"
       - "lib/**"
       - "aixcl"
+      - "tests/lib/check-profile-containers.sh"
       - ".github/workflows/core-containers.yml"
   workflow_dispatch:
 
@@ -97,6 +98,12 @@ jobs:
             fi
             sleep 10
           done
+
+      - name: Only bld profile containers exist
+        run: |
+          # Fails if the bld start created any AIXCL container outside the
+          # profile, such as the Open WebUI sidecar leak in #2126 (#2139).
+          tests/lib/check-profile-containers.sh bld
 
       - name: Vault initialised and unsealed
         run: |
