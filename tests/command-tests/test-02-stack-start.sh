@@ -27,12 +27,6 @@ log_info "Stopping any existing containers..."
 "${SCRIPT_DIR}/aixcl" stack stop > /dev/null 2>&1 || true
 sleep 2
 
-# Baseline for the network binding check in test-09 (#2137): with the stack
-# stopped, any all-interface listener belongs to the host, not to AIXCL.
-mkdir -p "$(dirname "$AIXCL_TEST_LISTENER_BASELINE")"
-list_wildcard_listeners > "$AIXCL_TEST_LISTENER_BASELINE"
-log_info "Recorded $(wc -l < "$AIXCL_TEST_LISTENER_BASELINE") all-interface listener(s) with the stack stopped"
-
 # Ensure engine is set to ollama for this test
 log_info "Setting engine to ollama..."
 "${SCRIPT_DIR}/aixcl" engine set ollama > /dev/null 2>&1 || true

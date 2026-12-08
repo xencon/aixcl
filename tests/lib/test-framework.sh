@@ -256,13 +256,9 @@ assert_port_listening() {
     fi
 }
 
-# Network binding check (#2137). test-02 records the all-interface listeners
-# that exist with the stack stopped; test-09 fails on any new one once the
-# stack is up. Override the location with AIXCL_TEST_LISTENER_BASELINE.
-AIXCL_TEST_LISTENER_BASELINE="${AIXCL_TEST_LISTENER_BASELINE:-${XDG_STATE_HOME:-${HOME}/.local/state}/aixcl/test-listener-baseline}"
-
 # Print every TCP/UDP listener bound to all interfaces (0.0.0.0, * or [::],
 # optionally %iface-scoped) as "<proto> <addr:port>", sorted and unique.
+# Used by the network binding check, command test test-09 (#2137).
 list_wildcard_listeners() {
     ss -Htuln 2>/dev/null \
         | awk '$5 ~ /^(0\.0\.0\.0|\*|\[::\])(%[^:]+)?:[0-9]+$/ {print $1, $5}' \
