@@ -28,9 +28,9 @@ input_file="${1:-/dev/stdin}"
 body=$(cat "$input_file")
 
 # Check for the minimum required fields: Agent and Date lines inside a --- block
-if echo "$body" | grep -qE '^\s*-\s+Agent:' && \
-   echo "$body" | grep -qE '^\s*-\s+Date:' && \
-   echo "$body" | grep -qE '^\s*-\s+Confirmation:'; then
+if grep -qE '^\s*-\s+Agent:' <<< "$body" && \
+   grep -qE '^\s*-\s+Date:' <<< "$body" && \
+   grep -qE '^\s*-\s+Confirmation:' <<< "$body"; then
     print_success "agent identification block found"
     exit 0
 fi

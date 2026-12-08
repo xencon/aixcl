@@ -36,6 +36,10 @@ jobs:
           SHELLCHECK_OPTS: --severity=warning --exclude=SC1091
         with:
           scandir: '.'
+          # Pin the ShellCheck binary: the action SHA alone does not, its
+          # default "stable" pulls each new release (#1281, #2152). Keep in
+          # step with .pre-commit-config.yaml and check-environment.sh.
+          version: v0.12.0
 
   gitleaks:
     name: Secret Scanning

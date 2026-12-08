@@ -30,13 +30,13 @@ if [[ -z "$TITLE" ]] || [[ -z "$BODY" ]]; then
 fi
 
 # Validate title format (no colons before issue reference)
-if echo "$TITLE" | grep -qE '^[^:]+:'; then
+if grep -qE '^[^:]+:' <<< "$TITLE"; then
     echo "ERROR: PR title must not contain colons before the issue reference"
     exit 1
 fi
 
 # Validate title ends with (#number)
-if ! echo "$TITLE" | grep -qE '\(#[0-9]+\)$'; then
+if ! grep -qE '\(#[0-9]+\)$' <<< "$TITLE"; then
     echo "ERROR: PR title must end with issue reference '(#number)'"
     exit 1
 fi

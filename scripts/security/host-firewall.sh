@@ -199,7 +199,7 @@ verify_protection() {
     local test_ip="127.0.0.1"
 
     # Check if port is blocked for non-local
-    if iptables -L INPUT -n | grep -q "dpt:$test_port"; then
+    if grep -q "dpt:$test_port" < <(iptables -L INPUT -n); then
         log_success "Port $test_port has firewall rules (verified for $test_ip)"
     else
         log_error "No firewall rules found for port $test_port"

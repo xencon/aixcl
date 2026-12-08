@@ -26,7 +26,7 @@ while IFS= read -r line; do
         # code spans are not subject to the reference style rule
         stripped=$(echo "$line" | sed 's/`[^`]*`//g')
         # Flag bunched #N references separated by comma, slash, or bare space
-        if echo "$stripped" | grep -qE '#[0-9]+[[:space:]]*[,/][[:space:]]*#[0-9]+|#[0-9]+[[:space:]]+#[0-9]+'; then
+        if grep -qE '#[0-9]+[[:space:]]*[,/][[:space:]]*#[0-9]+|#[0-9]+[[:space:]]+#[0-9]+' <<< "$stripped"; then
             violations+=("$line")
         fi
     fi

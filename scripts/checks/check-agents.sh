@@ -56,10 +56,10 @@ check_skills() {
         local frontmatter
         frontmatter=$(awk '/^---$/{flag=1; next} /^---$/{flag=0} flag' "$skill_file")
 
-        if ! echo "$frontmatter" | grep -q "^name:"; then
+        if ! grep -q "^name:" <<< "$frontmatter"; then
             error "$basename/SKILL.md: Missing 'name' field in frontmatter"
         fi
-        if ! echo "$frontmatter" | grep -q "^description:"; then
+        if ! grep -q "^description:" <<< "$frontmatter"; then
             error "$basename/SKILL.md: Missing 'description' field in frontmatter"
         fi
     done

@@ -63,7 +63,7 @@ create_secret() {
   local value="$2"
 
   # Remove existing secret if rotating
-  if docker secret ls -q -f "name=${name}" | grep -q .; then
+  if grep -q . < <(docker secret ls -q -f "name=${name}"); then
     log_warn "Secret ${name} exists, removing..."
     docker secret rm "${name}" 2>/dev/null || true
   fi
@@ -114,7 +114,7 @@ init_secrets() {
   fi
 
   # Check if swarm mode is active (required for secrets)
-  if ! docker info --format '{{.Swarm.LocalNodeState}}' | grep -q "active"; then
+  if ! grep -q "active" < <(docker info --format '{{.Swarm.LocalNodeState}}'); then
     log_warn "Docker Swarm mode is not active. Initializing..."
     docker swarm init --advertise-addr 127.0.0.1 2>/dev/null || {
       log_warn "Swarm init may have failed - this is OK if already in swarm"
@@ -213,7 +213,7 @@ clean_secrets() {
 
   for secret_def in "${SECRETS[@]}"; do
     IFS=':' read -r name _ <<< "$secret_def"
-    if docker secret ls -q -f "name=${name}" | grep -q .; then
+    if grep -q . < <(docker secret ls -q -f "name=${name}"); then
       docker secret rm "${name}" 2>/dev/null || true
       log_info "Removed: ${name}"
     fi
@@ -221,7 +221,7 @@ clean_secrets() {
 
   # Remove derived secrets
   for derived in database_url postgres_exporter_dsn; do
-    if docker secret ls -q -f "name=${derived}" | grep -q .; then
+    if grep -q . < <(docker secret ls -q -f "name=${derived}"); then
       docker secret rm "${derived}" 2>/dev/null || true
       log_info "Removed: ${derived}"
     fi
@@ -238,7 +238,7 @@ verify_secrets() {
 
   for secret_def in "${SECRETS[@]}"; do
     IFS=':' read -r name _ <<< "$secret_def"
-    if docker secret ls -q -f "name=${name}" | grep -q .; then
+    if grep -q . < <(docker secret ls -q -f "name=${name}"); then
       log_info "[OK] ${name} exists"
     else
       log_error "[MISSING] ${name}"
@@ -248,7 +248,7 @@ verify_secrets() {
 
   # Check derived secrets
   for derived in database_url postgres_exporter_dsn; do
-    if docker secret ls -q -f "name=${derived}" | grep -q .; then
+    if grep -q . < <(docker secret ls -q -f "name=${derived}"); then
       log_info "[OK] ${derived} exists"
     else
       log_error "[MISSING] ${derived}"

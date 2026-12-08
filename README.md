@@ -54,9 +54,9 @@ gh --version        # Should show 2.x+
 # yamllint (available via apt)
 sudo apt-get install -y yamllint
 
-# ShellCheck 0.11.0+ (apt package 0.9.0 is too old -- use GitHub releases)
-curl -sSL https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz | tar -xJ -C /tmp
-sudo cp /tmp/shellcheck-v0.11.0/shellcheck /usr/local/bin/shellcheck
+# ShellCheck 0.12.0 (apt package 0.9.0 is too old -- use GitHub releases)
+curl -sSL https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz | tar -xJ -C /tmp
+sudo cp /tmp/shellcheck-v0.12.0/shellcheck /usr/local/bin/shellcheck
 
 # gitleaks 8.30.1+ -- secret scanning (runs in pre-commit and CI)
 curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz -C /tmp
