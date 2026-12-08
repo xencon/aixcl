@@ -20,6 +20,10 @@ concurrency:
 
 jobs:
   release:
+    # Publish only from the canonical repository. A v* tag pushed to a fork
+    # otherwise makes the fork's copy of this workflow publish a release
+    # there (#2156).
+    if: github.repository == 'xencon/aixcl'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
