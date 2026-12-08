@@ -1,0 +1,127 @@
+name: Core Containers
+
+# Starts the bld profile from its pinned images through the real CLI
+# (stack init, stack start) and checks that the core services answer.
+# Catches image bumps that pass compose validation but cannot start,
+# such as postgres 18.7 (#2101). No model is pulled or loaded; no GPU.
+
+on:
+  pull_request:
+    branches:
+      - "main"
+      - "dev"
+    paths:
+      - "services/**"
+      - "scripts/runtime/**"
+      - "scripts/vault/**"
+      - "scripts/db/**"
+      - "scripts/utils/init-volumes.sh"
+      - "vault/**"
+      - "loki/**"
+      - "prometheus/**"
+      - "grafana/**"
+      - "config/**"
+      - "lib/**"
+      - "aixcl"
+      - ".github/workflows/core-containers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-containers:
+    name: Core Container Start
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Use Docker as the container engine
+        run: |
+          # The CLI prefers rootless Podman. The runner image ships Podman
+          # without podman-compose, which would send stack init into the
+          # rootless setup. Remove it so the CLI selects Docker.
+          if command -v podman >/dev/null 2>&1; then
+            sudo apt-get remove -y podman
+          fi
+          docker version --format 'Docker server {{.Server.Version}}'
+          docker compose version
+
+      - name: Create a throwaway GPG key
+        run: |
+          # vault init encrypts the unseal keys and root token to a GPG key.
+          # This key has no passphrase, exists only on this runner and
+          # protects nothing beyond this job.
+          cat > "$RUNNER_TEMP/gpg-batch" <<'EOF'
+          %no-protection
+          Key-Type: EdDSA
+          Key-Curve: ed25519
+          Subkey-Type: ECDH
+          Subkey-Curve: cv25519
+          Name-Real: AIXCL CI
+          Name-Email: ci@example.invalid
+          Expire-Date: 1d
+          %commit
+          EOF
+          gpg --batch --gen-key "$RUNNER_TEMP/gpg-batch"
+          rm -f "$RUNNER_TEMP/gpg-batch"
+
+      - name: Initialise the stack
+        run: printf 'ciadmin\nci@example.invalid\n' | ./aixcl stack init
+
+      - name: Start the bld profile
+        run: ./aixcl stack start --profile bld
+
+      - name: All profile services healthy
+        run: |
+          # stack start returns while slower services (Loki) are still
+          # starting, and stack status exits 0 either way: poll for the
+          # healthy line, giving up after 5 minutes.
+          deadline=$((SECONDS + 300))
+          while true; do
+            ./aixcl stack status > "$RUNNER_TEMP/status.txt" 2>&1 || true
+            if grep -q 'All services healthy' "$RUNNER_TEMP/status.txt"; then
+              cat "$RUNNER_TEMP/status.txt"
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              cat "$RUNNER_TEMP/status.txt"
+              echo "Services not all healthy after 5 minutes"
+              exit 1
+            fi
+            sleep 10
+          done
+
+      - name: Vault initialised and unsealed
+        run: |
+          # sys/health answers 200 only when Vault is initialised,
+          # unsealed and active.
+          curl -fsS http://127.0.0.1:8200/v1/sys/health
+
+      - name: PostgreSQL accepts the Vault-issued password
+        run: |
+          # shellcheck disable=SC2016
+          docker exec postgres sh -c \
+            'PGPASSWORD=$(cat /run/secrets/postgres-password) psql -h 127.0.0.1 -U "$POSTGRES_USER" -d postgres -tAc "SELECT version()"'
+
+      - name: Ollama API answers
+        run: |
+          curl -fsS http://127.0.0.1:11434/api/version
+          echo
+          curl -fsS http://127.0.0.1:11434/api/tags
+          echo
+
+      - name: Container state and logs on failure
+        if: failure()
+        run: |
+          docker ps -a
+          for name in $(docker ps -a --format '{{.Names}}'); do
+            echo "===== $name"
+            docker logs --tail 60 "$name" 2>&1 || true
+          done

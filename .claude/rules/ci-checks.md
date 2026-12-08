@@ -65,7 +65,7 @@ up front:
 
 ## CI Workflows Summary
 
-All 11 workflows:
+All 12 workflows:
 
 | Workflow | Trigger | Key Checks |
 |----------|---------|------------|
@@ -76,6 +76,7 @@ All 11 workflows:
 | documentation-checks.yml | PR + push | check-paths.sh, check-agents.sh, check-client-names.sh, check-generated-files.sh, check-profiles.sh, yamllint, compose validate |
 | codeql.yml | PR + push | GitHub Actions workflow security (actions language only) |
 | integration-tests.yml | PR + push (main/dev) | Compose validation, engine and stack configuration tests |
+| core-containers.yml | PR touching services, service scripts or config (main/dev) + manual dispatch | Starts the bld profile through the real CLI with a throwaway GPG key; checks all services healthy, Vault unsealed, PostgreSQL login, Ollama API (no model loaded) |
 | dependency-review.yml | PR to main/dev | GitHub dependency review action |
 | commit-signature-check.yml | Push to main/dev | GPG signature presence (reporting only, non-blocking) |
 | close-linked-issues.yml | PR to dev closed | Closes issues linked from the merged PR body |
