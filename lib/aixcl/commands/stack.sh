@@ -613,6 +613,14 @@ function start() {
         exit 1
     fi
 
+    # Containers left exited by a host shutdown (e.g. WSL) keep their names
+    # and make the container runs below fail with "name already in use".
+    # Remove them now, and stop with a clear message if that fails (#2161).
+    if ! aixcl_remove_stale_containers; then
+        echo "[ ] Error: leftover AIXCL containers could not be removed (see above)."
+        exit 1
+    fi
+
     # Set profile-specific environment variables (per contract) BEFORE any docker-compose commands
     # All profiles use database storage (ENABLE_DB_STORAGE=true) for persistence
     # Export early to ensure it's available to all docker-compose commands (pull, build, up)
@@ -845,7 +853,7 @@ function start() {
                     "$_bin" rm -f "$_agent" >/dev/null 2>&1 || true
                     # Suppress the container ID on stdout; real errors still
                     # surface on stderr
-                    "$_bin" run -d --name "$_agent" --restart on-failure \
+                    if "$_bin" run -d --name "$_agent" --restart on-failure \
                         --network host \
                         --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add DAC_OVERRIDE \
                         --tmpfs /vault/file:noexec,nosuid,size=1m \
@@ -854,8 +862,12 @@ function start() {
                         --env VAULT_TOKEN \
                         -v "${SCRIPT_DIR}/scripts/vault/${_script}:/usr/local/bin/${_script}:ro" \
                         -v aixcl-vault-secrets:/run/secrets \
-                        "$_vault_image" "/usr/local/bin/${_script}" > /dev/null
-                    echo "  Started ${_agent}"
+                        "$_vault_image" "/usr/local/bin/${_script}" > /dev/null; then
+                        echo "  Started ${_agent}"
+                    else
+                        echo "[ ] Error: failed to start ${_agent} (see the error above)"
+                        exit 1
+                    fi
                 done
 
                 # Start the long-running sidecar agents the same way. Their
@@ -1130,6 +1142,9 @@ function stop() {
     # a substring match treated unrelated containers ("my-postgres") as
     # part of the stack (#2126)
     if [ -z "$(aixcl_running_containers)" ]; then
+        # Nothing running, but exited containers can remain after a host
+        # shutdown (e.g. WSL) and block the next start (#2161)
+        aixcl_remove_stale_containers || true
         remove_pgadmin_config || true
         _print_stopped_status "$profile"
         return 0
@@ -1167,6 +1182,9 @@ function stop() {
     # Stop ONLY AIXCL containers. This previously ran "ps -q | xargs stop",
     # which stopped every running container on the host (#2126).
     aixcl_running_containers | xargs -r "${DOCKER_BIN:-docker}" stop
+    # The Vault agents are direct container runs, so compose down does not
+    # remove them; leave no stopped AIXCL container behind (#2161)
+    aixcl_remove_stale_containers || true
 
     # Clean up pgAdmin configuration file for security
     if remove_pgadmin_config; then
