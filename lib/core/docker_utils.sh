@@ -253,6 +253,11 @@ aixcl_container_name_regex() {
 # compose label: the Vault agents are started by direct container runs and
 # carry no compose project label (#2126).
 aixcl_running_containers() {
+    _aixcl_filter_names < <("${DOCKER_BIN:-docker}" ps --format '{{.Names}}' 2>/dev/null)
+}
+
+# Keep only AIXCL container names from a list on stdin (see above).
+_aixcl_filter_names() {
     local svc names=()
     for svc in "${ALL_SERVICES[@]}"; do
         [ "$svc" = "engine" ] && continue
@@ -260,8 +265,70 @@ aixcl_running_containers() {
     done
     local alternation
     alternation=$(IFS='|'; echo "${names[*]}")
-    "${DOCKER_BIN:-docker}" ps --format '{{.Names}}' 2>/dev/null \
-        | grep -E "$(aixcl_container_name_regex "$alternation")" || true
+    grep -E "$(aixcl_container_name_regex "$alternation")" || true
+}
+
+# Print AIXCL containers that exist but are not running: exited after a host
+# shutdown (e.g. WSL) or never cleaned up. On Podman this also lists
+# storage-only orphans, prefixed "storage:", which `ps -a` does not show but
+# which still hold the name ("creating container storage: name already in
+# use", #2161).
+aixcl_stale_containers() {
+    local bin="${DOCKER_BIN:-docker}"
+    local running all
+    running=$(aixcl_running_containers | LC_ALL=C sort -u)
+    all=$(_aixcl_filter_names < <("$bin" ps -a --format '{{.Names}}' 2>/dev/null) | LC_ALL=C sort -u)
+    LC_ALL=C comm -13 <(printf '%s\n' "$running") <(printf '%s\n' "$all") | sed '/^$/d'
+    if [ "$(basename "$bin")" = "podman" ]; then
+        local external
+        external=$(_aixcl_filter_names < <("$bin" ps -a --external --format '{{.Names}}' 2>/dev/null) | LC_ALL=C sort -u)
+        LC_ALL=C comm -13 <(printf '%s\n' "$all") <(printf '%s\n' "$external") \
+            | sed '/^$/d; s/^/storage:/'
+    fi
+}
+
+# Remove every stale AIXCL container (see aixcl_stale_containers). Running
+# containers are never touched. Compose depends_on becomes a hard container
+# dependency, and the engine refuses to remove a container while one that
+# depends on it still exists (postgres before postgres-exporter, vault
+# before its agents), so removal runs in passes until everything is gone or
+# a pass removes nothing. Prints what it removes; returns 1 and names each
+# container it could not remove, instead of hiding it (#2161).
+aixcl_remove_stale_containers() {
+    local bin="${DOCKER_BIN:-docker}"
+    local entry name list_args removed pending=()
+    readarray -t pending < <(aixcl_stale_containers)
+    while [ "${#pending[@]}" -gt 0 ]; do
+        local left=()
+        removed=0
+        for entry in "${pending[@]}"; do
+            [ -n "$entry" ] || continue
+            if [[ "$entry" == storage:* ]]; then
+                name="${entry#storage:}"
+                "$bin" rm --storage "$name" >/dev/null 2>&1 || true
+                list_args=(ps -a --external)
+            else
+                name="$entry"
+                "$bin" rm -f "$name" >/dev/null 2>&1 || true
+                list_args=(ps -a)
+            fi
+            if "$bin" "${list_args[@]}" --format '{{.Names}}' 2>/dev/null | grep -qxF "$name"; then
+                left+=("$entry")
+            else
+                echo "   Removed leftover container ${name}"
+                removed=1
+            fi
+        done
+        pending=("${left[@]}")
+        [ "$removed" -eq 1 ] || break
+    done
+    [ "${#pending[@]}" -eq 0 ] && return 0
+    for entry in "${pending[@]}"; do
+        name="${entry#storage:}"
+        echo "   Error: could not remove leftover container ${name}" >&2
+        echo "   Remove it manually: ${bin} rm -f ${name}" >&2
+    done
+    return 1
 }
 
 # Check if a container is running (handles both exact name and hash-prefixed names)
