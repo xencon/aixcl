@@ -80,8 +80,23 @@ jobs:
 
       - name: All profile services healthy
         run: |
-          ./aixcl stack status | tee "$RUNNER_TEMP/status.txt"
-          grep -q 'All services healthy' "$RUNNER_TEMP/status.txt"
+          # stack start returns while slower services (Loki) are still
+          # starting, and stack status exits 0 either way: poll for the
+          # healthy line, giving up after 5 minutes.
+          deadline=$((SECONDS + 300))
+          while true; do
+            ./aixcl stack status > "$RUNNER_TEMP/status.txt" 2>&1 || true
+            if grep -q 'All services healthy' "$RUNNER_TEMP/status.txt"; then
+              cat "$RUNNER_TEMP/status.txt"
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              cat "$RUNNER_TEMP/status.txt"
+              echo "Services not all healthy after 5 minutes"
+              exit 1
+            fi
+            sleep 10
+          done
 
       - name: Vault initialised and unsealed
         run: |
