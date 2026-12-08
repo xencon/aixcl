@@ -80,7 +80,7 @@ All 12 workflows:
 | dependency-review.yml | PR to main/dev | GitHub dependency review action |
 | commit-signature-check.yml | Push to main/dev | GPG signature presence (reporting only, non-blocking) |
 | close-linked-issues.yml | PR to dev closed | Closes issues linked from the merged PR body |
-| release.yml | Tag push (v*) + manual dispatch | Builds and publishes the GitHub release |
+| release.yml | Tag push (v*) + manual dispatch | Builds and publishes the GitHub release (xencon/aixcl only; skipped on forks) |
 
 ## Running Checks Locally
 ```bash
