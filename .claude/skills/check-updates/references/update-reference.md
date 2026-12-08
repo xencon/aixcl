@@ -47,7 +47,6 @@ grep -E "repo:|rev:" .pre-commit-config.yaml | paste - -
 | Hook | GitHub repo | Rev field |
 |------|-------------|-----------|
 | pre-commit-hooks | pre-commit/pre-commit-hooks | `rev:` |
-| shellcheck-py | shellcheck-py/shellcheck-py | `rev:` |
 | yamllint | adrienverge/yamllint | `rev:` |
 | gitleaks | gitleaks/gitleaks | `rev:` |
 
@@ -71,7 +70,7 @@ Versions are pinned in two places that must stay in sync:
 
 | Tool | README.md install | CI workflow |
 |------|------------------|-------------|
-| shellcheck | README.md curl install | security.yml (uses shellcheck-py action) |
+| shellcheck | README.md curl install | security.yml action `version:` input; also bump `min_version` in scripts/checks/check-environment.sh (pre-commit uses the system binary) |
 | gitleaks | README.md curl install | security.yml `GITLEAKS_VERSION` var |
 | git-cliff | README.md curl install | not used in CI |
 | yamllint | README.md pip install | documentation-checks.yml pip install |
@@ -115,7 +114,6 @@ done
 # Pre-commit hooks and CLI tools
 for repo in \
   "pre-commit/pre-commit-hooks" \
-  "shellcheck-py/shellcheck-py" \
   "adrienverge/yamllint" \
   "gitleaks/gitleaks" \
   "orhun/git-cliff" \

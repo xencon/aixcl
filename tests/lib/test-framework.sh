@@ -256,6 +256,15 @@ assert_port_listening() {
     fi
 }
 
+# Print every TCP/UDP listener bound to all interfaces (0.0.0.0, * or [::],
+# optionally %iface-scoped) as "<proto> <addr:port>", sorted and unique.
+# Used by the network binding check, command test test-09 (#2137).
+list_wildcard_listeners() {
+    ss -Htuln 2>/dev/null \
+        | awk '$5 ~ /^(0\.0\.0\.0|\*|\[::\])(%[^:]+)?:[0-9]+$/ {print $1, $5}' \
+        | LC_ALL=C sort -u
+}
+
 # ============================================================================
 # Utility Functions
 # ============================================================================

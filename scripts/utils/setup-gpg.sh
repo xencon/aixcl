@@ -47,7 +47,7 @@ check_existing_keys() {
 
   local keys=""
   keys=$(gpg --list-secret-keys --keyid-format LONG 2>/dev/null) || true
-  if echo "$keys" | grep -q "^sec"; then
+  if grep -q "^sec" <<< "$keys"; then
     keys=$(echo "$keys" | grep -E "^sec") || true
   fi
 
@@ -240,7 +240,7 @@ verify_setup() {
   # Check for private keys
   local gpg_keys
   gpg_keys=$(gpg --list-secret-keys --keyid-format LONG 2>/dev/null) || true
-  if echo "$gpg_keys" | grep -q "^sec"; then
+  if grep -q "^sec" <<< "$gpg_keys"; then
     log_info "${ICON_SUCCESS:-✅} GPG private key exists"
   else
     log_error "${ICON_ERROR:-❌} No GPG private key found"

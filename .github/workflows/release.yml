@@ -20,6 +20,10 @@ concurrency:
 
 jobs:
   release:
+    # Publish only from the canonical repository. A v* tag pushed to a fork
+    # otherwise makes the fork's copy of this workflow publish a release
+    # there (#2156).
+    if: github.repository == 'xencon/aixcl'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -163,7 +167,7 @@ jobs:
           fi
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ steps.version.outputs.version }}
           name: "AIXCL ${{ steps.version.outputs.version }}"

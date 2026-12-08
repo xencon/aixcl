@@ -72,7 +72,7 @@ while IFS= read -r loc; do
     line="${line%%:*}"
     start=$((line - 3))
     [ "$start" -lt 1 ] && start=1
-    if ! sed -n "${start},${line}p" "$file" | grep -q "eval-waiver:"; then
+    if ! grep -q "eval-waiver:" < <(sed -n "${start},${line}p" "$file"); then
         report "unwaivered-eval" "${file}:${line}: eval without an eval-waiver comment"
     fi
 done < <(shell_files | xargs grep -nE '(^|[^A-Za-z_.-])eval[[:space:]]' 2>/dev/null \

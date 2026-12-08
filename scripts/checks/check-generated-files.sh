@@ -129,7 +129,7 @@ check_engine_test_results() {
 check_pgadmin_data() {
     info "Checking for pgadmin-data directory..."
 
-    if [[ -d "pgadmin-data" ]] && git ls-files pgadmin-data 2>/dev/null | grep -q .; then
+    if [[ -d "pgadmin-data" ]] && grep -q . < <(git ls-files pgadmin-data 2>/dev/null); then
         error "Found tracked pgadmin-data directory (should be in .gitignore)"
     fi
 }
@@ -142,7 +142,7 @@ check_log_files() {
     local log_files=(logs/*.log)
     if [[ -e "${log_files[0]}" ]]; then
         for file in "${log_files[@]}"; do
-            if [[ -f "$file" ]] && git ls-files "$file" 2>/dev/null | grep -q .; then
+            if [[ -f "$file" ]] && grep -q . < <(git ls-files "$file" 2>/dev/null); then
                 error "Found tracked log file: $file"
             fi
         done

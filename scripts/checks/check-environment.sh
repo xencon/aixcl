@@ -275,7 +275,7 @@ check_git_cliff() {
 check_shellcheck() {
     info "Checking ShellCheck..."
 
-    local min_version="0.10.0"
+    local min_version="0.12.0"
 
     if ! command -v shellcheck &>/dev/null; then
         warn "shellcheck not installed (required for CI parity)"
@@ -295,7 +295,7 @@ check_shellcheck() {
         pass "shellcheck $installed_version installed (>= $min_version required)"
     else
         warn "shellcheck $installed_version is below minimum $min_version"
-        info "CI uses shellcheck 0.11.0 -- older versions may miss warnings"
+        info "CI pins shellcheck 0.12.0 -- older versions may miss warnings"
         info "Install from: https://github.com/koalaman/shellcheck/releases"
         info "Ubuntu apt package (0.9.0) is too old -- use GitHub releases"
     fi

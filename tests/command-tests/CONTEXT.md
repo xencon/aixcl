@@ -16,6 +16,8 @@ MUST run in sequence -- stack state carries forward between tests.
 | `test-06-models-add-ollama.sh` | Adds a model via Ollama | Ollama engine active |
 | `test-07-models-list.sh` | Lists available models | Models added |
 | `test-08-service-restart.sh` | Service restart behaviour | Running stack |
+| `test-09-network-bindings.sh` | Stops the stack, records host listeners, starts sys; fails on any new all-interface listener (#2137) | Nothing (self-contained) |
+| `test-10-bld-profile.sh` | Starts bld; fails if any container outside bld is created (#2139) | Nothing (self-contained) |
 | `test-99-stack-stop.sh` | Stops the stack, cleanup | Running stack |
 
 ## Running Tests

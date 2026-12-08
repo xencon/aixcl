@@ -11,10 +11,17 @@ repos:
         args: ['--unsafe']
       - id: check-merge-conflict
 
-  - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
+  # System ShellCheck, not shellcheck-py: shellcheck-py lags upstream
+  # releases (no 0.12.0 build), which let the hook drift from CI (#1571,
+  # #2152). CI pins v0.12.0 in security.yml; check-environment.sh enforces
+  # the same minimum locally.
+  - repo: local
     hooks:
       - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
         args: ['--severity=warning', '--exclude=SC1091']
 
   - repo: https://github.com/adrienverge/yamllint

@@ -65,21 +65,22 @@ up front:
 
 ## CI Workflows Summary
 
-All 11 workflows:
+All 12 workflows:
 
 | Workflow | Trigger | Key Checks |
 |----------|---------|------------|
 | pr-validation.yml | PR open/edit | Title format (Dependabot exempt), assignee, component label, body reference style |
 | bash-ci.yml | PR + push | check-env, CRLF, ASCII markdown, check-ai-elisions |
-| quick-tests.yml | Push to dev (.sh files) | Security tests, bash -n, ./aixcl help |
+| quick-tests.yml | PR to main/dev + push to dev (.sh, tests, workflow files) | Security tests, bash -n, ./aixcl help, library unit tests |
 | security.yml | PR + push | ShellCheck (warning+, no SC1091), dependency review, gitleaks, shell obfuscation patterns, Action SHA pins |
 | documentation-checks.yml | PR + push | check-paths.sh, check-agents.sh, check-client-names.sh, check-generated-files.sh, check-profiles.sh, yamllint, compose validate |
 | codeql.yml | PR + push | GitHub Actions workflow security (actions language only) |
 | integration-tests.yml | PR + push (main/dev) | Compose validation, engine and stack configuration tests |
+| core-containers.yml | PR touching services, service scripts or config (main/dev) + manual dispatch | Starts the bld profile through the real CLI with a throwaway GPG key; checks all services healthy, no container outside bld, Vault unsealed, PostgreSQL login, Ollama API (no model loaded) |
 | dependency-review.yml | PR to main/dev | GitHub dependency review action |
 | commit-signature-check.yml | Push to main/dev | GPG signature presence (reporting only, non-blocking) |
 | close-linked-issues.yml | PR to dev closed | Closes issues linked from the merged PR body |
-| release.yml | Tag push (v*) + manual dispatch | Builds and publishes the GitHub release |
+| release.yml | Tag push (v*) + manual dispatch | Builds and publishes the GitHub release (xencon/aixcl only; skipped on forks) |
 
 ## Running Checks Locally
 ```bash

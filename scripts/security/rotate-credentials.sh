@@ -217,7 +217,7 @@ rotate_staged() {
 
     # Verify health
     sleep 5
-    if docker service ps "aixcl_${service}" | grep -q "Running"; then
+    if grep -q "Running" < <(docker service ps "aixcl_${service}"); then
       log_info "✓ $service rotated successfully"
       audit_log "ROTATION_SUCCESS" "Service: $service"
 
