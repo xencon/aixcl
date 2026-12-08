@@ -5,6 +5,33 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.76] - 2026-12-08
+
+### Summary
+
+Test and CI hardening release: CI now starts the real containers and checks profile membership, the command suite fails on any all-interface listener, ShellCheck is pinned so a new release cannot turn CI red, and forks can no longer publish releases.
+
+### Upgrade Notes
+
+- [x] **ShellCheck 0.12.0 required locally**: CI pins ShellCheck v0.12.0, `scripts/checks/check-environment.sh` warns below 0.12.0, and the pre-commit hook now runs the system `shellcheck` instead of a bundled copy. Install 0.12.0 from the GitHub release (see README).
+- [x] **Network binding test moved**: `tests/security/test_network_bindings.sh` is removed. Its replacement is command test test-09, which runs inside `./aixcl test command` and starts and stops the stack itself.
+
+### Added
+
+- [x] **Core containers in CI (closes #2138)**: a new Core Containers workflow starts the bld profile through the real CLI on pull requests touching services, runtime scripts or config, and checks every service healthy, Vault unsealed, a PostgreSQL login and the Ollama API, without loading a model. A deliberate postgres 18.7 file-logging break made it fail as intended.
+- [x] **Network binding command test (closes #2137)**: test-09 records the host's all-interface listeners with the stack stopped, starts sys and fails on any new one, so a service falling back to a `0.0.0.0` default is caught. Verified live: passes on the current stack and fails with `OLLAMA_HOST=0.0.0.0`.
+- [x] **bld profile command test (closes #2139)**: test-10 starts bld and fails if the start creates any container outside the profile, such as the Open WebUI sidecar leak fixed in v1.1.74. The Core Containers job runs the same check.
+
+### Changed
+
+- [x] **Quick and library tests on pull requests (closes #2140)**: Quick Tests now run on pull requests to dev and main, not only after a push to dev.
+- [x] **Releases publish only from the canonical repository (#2156)**: the release workflow is skipped on forks, where a pushed tag used to publish a stray release.
+- [x] **softprops/action-gh-release 3.0.5**: patch bump of the action that publishes releases (pinned by SHA).
+
+### Fixed
+
+- [x] **Shell Script Linting red on every pull request (closes #2152)**: the ShellCheck action pulled the latest release at run time, and v0.12.0 added SC2337 and SC2336 findings in 15 scripts. CI now pins v0.12.0 and all 38 findings are fixed (pipes into `grep -q` rewritten as here-strings or process substitution).
+
 ## [v1.1.75] - 2026-12-02
 
 ### Summary
