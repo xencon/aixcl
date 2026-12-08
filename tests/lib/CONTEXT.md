@@ -10,6 +10,7 @@ shell unit tests under `tests/lib/tests/`. Run everything through
 |------|---------|
 | `test-framework.sh` | Assertions (`assert_*`), logging (`log_test_*`), result tracking, report generation, and `list_wildcard_listeners` for the network binding check. Must be sourced at the top of every test. |
 | `state-capture.sh` | `capture_state` -- snapshots `.env`, running containers and the engine into `$AIXCL_TEST_BACKUP_ROOT/<name>_<timestamp>/` before a test mutates them. |
+| `check-profile-containers.sh` | `<profile> [--since <epoch>]`: exits 1 if any AIXCL container outside the profile exists (optionally only those created or started since a time). Used by command test test-10 and the Core Containers CI job. |
 | `cleanup.sh` | `restore_state` (deletes the backup after a successful restore), container/model cleanup between tests, port-release polling. |
 | `tests/test-*.sh` | Unit tests for `lib/` shell functions -- no running stack required. |
 
