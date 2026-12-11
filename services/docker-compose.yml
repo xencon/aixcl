@@ -710,7 +710,7 @@ services:
     # Toolkit is absent (lib/cli/profile.sh get_profile_services).
 
   blackbox-exporter:
-    image: docker.io/prom/blackbox-exporter:v0.29.1
+    image: docker.io/prom/blackbox-exporter:v0.30.0
     container_name: blackbox-exporter
     pull_policy: missing
     # Image defaults to root only for ICMP probes; our config is HTTP-only
