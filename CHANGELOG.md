@@ -5,6 +5,24 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.81] - 2026-12-12
+
+### Summary
+
+Signed release tags: `./aixcl release tag` now creates GPG-signed, verified tags, and v1.1.81 is the first signed release tag.
+
+### Upgrade Notes
+
+- [x] **Signing key required for release tag**: `./aixcl release tag` needs `user.signingkey` configured. Without a terminal (an agent session), the key must already be cached in gpg-agent; otherwise the command stops before any side effect and should be run from a terminal. Verify a release with `git tag -v v1.1.81`. Tags up to and including v1.1.80 stay unsigned; published tags are never re-signed.
+
+### Security
+
+- [x] **GPG-signed release tags (PR #2228, operator override)**: `release tag` creates the tag with `git tag -s` and verifies it with `git tag -v` before pushing. If signing or verification fails, the tag is removed, so an unsigned tag is never pushed. A readiness check runs before any checkout or pull: a signing key must be configured and, without a terminal, cached in gpg-agent (the same check used for agent commits). Covered by the library test `test-16-release-signed-tag`, which uses a throwaway GPG home. Documented in `docs/developer/gpg-signed-commits.md` and the release skill.
+
+### Fixed
+
+- [x] **Failed tag push no longer ignored (PR #2228)**: `release tag` used to ignore a failed `git push` of the tag and wait 300 seconds for a release that could not appear. It now stops with the retry command.
+
 ## [v1.1.80] - 2026-12-12
 
 ### Summary
