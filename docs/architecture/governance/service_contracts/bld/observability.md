@@ -9,7 +9,7 @@ Provides metrics, logs, and dashboards for runtime observation. Includes Prometh
 ## Exposes
 - Prometheus metrics endpoint (port 9090)
 - Grafana dashboards (port 3000)
-- Loki log aggregation API (port 3100)
+- Loki log store API (port 3100); holds logs that apps push to it. The platform does not ship container logs (#2194)
 - cAdvisor container metrics (port 8081)
 - node-exporter host metrics (port 9100)
 - postgres-exporter database metrics (port 9187)
