@@ -1,388 +1,15 @@
-# Grafana Alert Rule Provisioning Configuration
-# This file tells Grafana where to find alert rule files
+# Grafana-managed alert rules
+#
+# Prometheus is the single source of alert rules (prometheus/alerts.yml,
+# validated and unit-tested in CI; #2191). Grafana shows those alerts through
+# its Prometheus and Alertmanager datasources. Only rules Prometheus cannot
+# evaluate live here: the Loki log rules (their future is tracked in #2194).
+#
+# Add new metric alerts to prometheus/alerts.yml, not here.
 
 apiVersion: 1
 
 groups:
-  # System alerts
-  - name: aixcl-system
-    interval: 30s
-    orgId: 1
-    folder: AIXCL
-    rules:
-      - uid: system-high-cpu
-        title: High CPU Usage
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: 100 - (avg by (instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: CPU usage is above 80% for more than 5 minutes
-          summary: High CPU usage detected on {{ $labels.instance }}
-
-      - uid: system-high-memory
-        title: High Memory Usage
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 80
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: Memory usage is above 80% for more than 5 minutes
-          summary: High memory usage detected on {{ $labels.instance }}
-
-      - uid: system-high-disk
-        title: High Disk Usage
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: >-
-                (node_filesystem_size_bytes{fstype!="tmpfs",mountpoint="/"} -
-                node_filesystem_avail_bytes{fstype!="tmpfs",mountpoint="/"}) /
-                node_filesystem_size_bytes{fstype!="tmpfs",mountpoint="/"} * 100 > 85
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: Disk usage is above 85% for more than 5 minutes
-          summary: High disk usage detected on {{ $labels.instance }}
-
-      - uid: system-high-load
-        title: High System Load
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: node_load1 > (count(node_cpu_seconds_total{mode="idle"}) * 2)
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: System load average is more than 2x CPU cores for more than 5 minutes
-          summary: High system load detected on {{ $labels.instance }}
-
-      - uid: system-network-errors
-        title: Network Errors Detected
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: rate(node_network_receive_errs_total{device!="lo"}[5m]) + rate(node_network_transmit_errs_total{device!="lo"}[5m]) > 10
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: Network errors detected on {{ $labels.device }} for more than 5 minutes
-          summary: Network errors detected on {{ $labels.instance }}
-
-  # PostgreSQL alerts
-  - name: aixcl-postgresql
-    interval: 30s
-    orgId: 1
-    folder: AIXCL
-    rules:
-      - uid: postgresql-down
-        title: PostgreSQL Down
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 60
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: pg_up == 0
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 1m
-        annotations:
-          description: PostgreSQL database is down
-          summary: PostgreSQL database unavailable
-
-      - uid: postgresql-high-connections
-        title: High PostgreSQL Connection Count
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: (sum(pg_stat_database_numbackends) / pg_settings_max_connections) * 100 > 80
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: PostgreSQL connections are above 80% of max_connections for more than 5 minutes
-          summary: High PostgreSQL connection count
-
-      - uid: postgresql-low-cache-hit
-        title: Low PostgreSQL Cache Hit Ratio
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 600
-              to: 0
-            datasourceUid: prometheus
-            model:
-              # Requires >10 block accesses/s: at idle traffic a single disk read
-              # swings the ratio below 90% (observed 0.89 on admin at ~1 block/s).
-              expr: |
-                (rate(pg_stat_database_blks_hit[5m]) / (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) < 0.90)
-                and (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) > 10
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 10m
-        annotations:
-          description: PostgreSQL cache hit ratio is below 90% for more than 10 minutes
-          summary: Low PostgreSQL cache hit ratio on {{ $labels.datname }}
-
-      - uid: postgresql-deadlocks
-        title: PostgreSQL Deadlocks Detected
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: rate(pg_stat_database_deadlocks[5m]) > 0
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: PostgreSQL deadlocks detected for more than 5 minutes
-          summary: Deadlocks detected in database {{ $labels.datname }}
-
-      - uid: postgresql-high-rollback-rate
-        title: High PostgreSQL Rollback Rate
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              # webui excluded: Open WebUI's SQLAlchemy pool rolls back every
-              # connection on return (see prometheus/alerts.yml, #2176).
-              expr: |
-                (rate(pg_stat_database_xact_rollback{datname!="webui"}[5m])
-                / (rate(pg_stat_database_xact_commit{datname!="webui"}[5m])
-                + rate(pg_stat_database_xact_rollback{datname!="webui"}[5m]))) * 100 > 10
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: PostgreSQL rollback rate is above 10% of transaction rate for more than 5 minutes
-          summary: High rollback rate in database {{ $labels.datname }}
-
-  # Docker container alerts
-  - name: aixcl-docker
-    interval: 30s
-    orgId: 1
-    folder: AIXCL
-    rules:
-      - uid: container-down
-        title: Container Down
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 120
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: container_last_seen{name=~"ollama|open-webui|postgres|pgadmin"} < (time() - 120)
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 2m
-        annotations:
-          description: Container {{ $labels.name }} has not been seen in the last 2 minutes
-          summary: Container {{ $labels.name }} is down
-
-      - uid: container-restarting
-        title: Container Restarting Frequently
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 600
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: increase(container_start_time_seconds{name=~"ollama|open-webui|postgres|pgadmin"}[10m]) > 3
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 10m
-        annotations:
-          description: Container {{ $labels.name }} has restarted more than 3 times in the last 10 minutes
-          summary: Container {{ $labels.name }} is restarting frequently
-
-      - uid: container-high-cpu
-        title: High Container CPU Usage
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: rate(container_cpu_usage_seconds_total{name=~"ollama|open-webui|postgres|pgadmin"}[5m]) * 100 > 80
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: Container {{ $labels.name }} CPU usage is above 80% for more than 5 minutes
-          summary: High CPU usage in container {{ $labels.name }}
-
-      - uid: container-high-memory
-        title: High Container Memory Usage
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: >-
-                (container_memory_usage_bytes{name=~"ollama|open-webui|postgres|pgadmin"} /
-                container_spec_memory_limit_bytes{name=~"ollama|open-webui|postgres|pgadmin"} * 100 > 80) and
-                (container_spec_memory_limit_bytes{name=~"ollama|open-webui|postgres|pgadmin"} > 0)
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: Container {{ $labels.name }} memory usage is above 80% for more than 5 minutes
-          summary: High memory usage in container {{ $labels.name }}
-
-  # GPU alerts
-  - name: aixcl-gpu
-    interval: 30s
-    orgId: 1
-    folder: AIXCL
-    rules:
-      - uid: gpu-high-temperature
-        title: High GPU Temperature
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: nvidia_smi_temperature_gpu > 85
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: GPU {{ $labels.gpu }} temperature is above 85°C for more than 5 minutes
-          summary: High GPU temperature on GPU {{ $labels.gpu }}
-
-      - uid: gpu-high-memory
-        title: High GPU Memory Usage
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: (nvidia_smi_memory_used_bytes / nvidia_smi_memory_total_bytes) * 100 > 90
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: GPU {{ $labels.gpu }} memory usage is above 90% for more than 5 minutes
-          summary: High GPU memory usage on GPU {{ $labels.gpu }}
-
-      - uid: gpu-unavailable
-        title: GPU Unavailable
-        condition: A
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 120
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: up{job="nvidia-gpu"} == 0
-              intervalMs: 1000
-              maxDataPoints: 43200
-        noDataState: OK
-        execErrState: Alerting
-        for: 2m
-        annotations:
-          description: GPU metrics are not available for more than 2 minutes. This may be expected on systems without GPUs.
-          summary: GPU monitoring unavailable
-
   # Log-based alerts
   - name: aixcl-logs
     interval: 30s
@@ -489,58 +116,42 @@ groups:
           description: Critical errors (OOM, database connection failures) detected in logs
           summary: Critical errors detected in container logs
 
-  # Availability alerts -- direct Grafana-visible fix for the class of
-  # failure where a scrape target silently disappears (#1845, #1867)
-  - name: aixcl-availability
-    interval: 30s
-    orgId: 1
-    folder: AIXCL
-    rules:
-      - uid: availability-target-down
-        title: Scrape Target Down
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              # nvidia-gpu excluded to mirror prometheus/alerts.yml, which
-              # covers it separately with GPUUnavailable (GPU is optional)
-              expr: up{job!~"nvidia-gpu"}
-              intervalMs: 1000
-              maxDataPoints: 43200
-          - refId: B
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: reduce
-              expression: A
-              reducer: last
-              conditions:
-                - type: query
-                  evaluator:
-                    type: lt
-                    params: [1]
-          - refId: C
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: B
-              conditions:
-                - type: query
-                  evaluator:
-                    type: lt
-                    params: [1]
-        noDataState: OK
-        execErrState: Alerting
-        for: 2m
-        annotations:
-          description: Prometheus scrape target {{ $labels.job }} on {{ $labels.instance }} has been down for more than 2 minutes
-          summary: Scrape target down -- {{ $labels.service }}
+# Rules that duplicated prometheus/alerts.yml (#2191). Provisioning does not
+# remove rules dropped from this file, so delete them explicitly.
+deleteRules:
+  - orgId: 1
+    uid: system-high-cpu
+  - orgId: 1
+    uid: system-high-memory
+  - orgId: 1
+    uid: system-high-disk
+  - orgId: 1
+    uid: system-high-load
+  - orgId: 1
+    uid: system-network-errors
+  - orgId: 1
+    uid: postgresql-down
+  - orgId: 1
+    uid: postgresql-high-connections
+  - orgId: 1
+    uid: postgresql-low-cache-hit
+  - orgId: 1
+    uid: postgresql-deadlocks
+  - orgId: 1
+    uid: postgresql-high-rollback-rate
+  - orgId: 1
+    uid: container-down
+  - orgId: 1
+    uid: container-restarting
+  - orgId: 1
+    uid: container-high-cpu
+  - orgId: 1
+    uid: container-high-memory
+  - orgId: 1
+    uid: gpu-high-temperature
+  - orgId: 1
+    uid: gpu-high-memory
+  - orgId: 1
+    uid: gpu-unavailable
+  - orgId: 1
+    uid: availability-target-down

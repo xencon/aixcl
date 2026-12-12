@@ -1,5 +1,9 @@
 # Prometheus Alert Rules for AIXCL Platform
-# These alerts are evaluated by Prometheus and can be displayed in Grafana
+#
+# Single source of metric alert rules (#2191). Prometheus evaluates them and
+# routes to Alertmanager; Grafana displays them through its Prometheus and
+# Alertmanager datasources. Do not duplicate them in Grafana provisioning.
+# Unit tests: prometheus/alerts.test.yml (promtool test rules, run in CI).
 
 groups:
   # System Resource Alerts
