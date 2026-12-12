@@ -375,8 +375,8 @@ _load_vault_token_for_stack() {
             echo "   No TTY is available for GPG pinentry (CI, script, or agent context)."
             echo "   Options:"
             echo "     - export VAULT_TOKEN=<token>   (skips GPG decryption entirely)"
-            echo "     - decrypt with a loopback pinentry, e.g.:"
-            echo "       VAULT_TOKEN=\$(gpg --pinentry-mode loopback --decrypt ${token_file})"
+            echo "     - unlock the key once in an interactive terminal so gpg-agent"
+            echo "       caches the passphrase, then re-run this command"
         else
             echo "   Is your GPG key available?  Check: gpg --list-secret-keys"
             echo "   Try: export GPG_TTY=\$(tty)"

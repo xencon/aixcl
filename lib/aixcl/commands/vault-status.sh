@@ -17,8 +17,8 @@ if [ -z "${VAULT_TOKEN:-}" ] && [ -f "$_VAULT_TOKEN_FILE" ]; then
         VAULT_TOKEN=""
         echo "[!] Warning: could not decrypt ${_VAULT_TOKEN_FILE}; continuing without a token." >&2
         if [ ! -t 0 ]; then
-            echo "    No TTY for GPG pinentry. Set VAULT_TOKEN in the environment," >&2
-            echo "    or decrypt with: gpg --pinentry-mode loopback --decrypt <file>" >&2
+            echo "    No TTY for GPG pinentry. Unlock the key once in an interactive" >&2
+            echo "    terminal (gpg-agent then caches it), or set VAULT_TOKEN (ADR 003)." >&2
         else
             echo "    Check your GPG key (gpg --list-secret-keys) or set VAULT_TOKEN." >&2
         fi
