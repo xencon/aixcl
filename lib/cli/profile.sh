@@ -53,6 +53,18 @@ _load_profile_services() {
     )
 }
 
+# Print a profile's DEFAULT_MODEL from its env file (empty when unset).
+# Subshell, like _load_profile_services, so nothing leaks into the caller.
+get_profile_default_model() {
+    local profile="$1"
+    local env_file="${_PROFILE_SCRIPT_DIR}/config/profiles/${profile}.env"
+    (
+        # shellcheck disable=SC1090
+        source "$env_file" 2>/dev/null || true
+        printf '%s' "${DEFAULT_MODEL:-}"
+    )
+}
+
 # Derive the Vault bootstrap agent list for a profile directly from
 # services/docker-compose.yml service names matching ^vault-agent-.*-bootstrap$,
 # then intersect with the active profile's services. This eliminates the need
