@@ -5,6 +5,24 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.80] - 2026-12-12
+
+### Summary
+
+Fork hygiene release: `release finish` now keeps the fork's tags in step with upstream, and the standard contributor-fork setup is documented alongside fork-aware sync commands.
+
+### Upgrade Notes
+
+- [x] **Forks**: configure a fork as described in `DEVELOPMENT.md` under "Fork Workflow": Issues, Wiki and Actions off; branches and tags mirror upstream; no GitHub Releases on the fork. Sync `dev` with `git fetch upstream` and `git merge --ff-only upstream/dev`, not `git pull origin dev`.
+
+### Added
+
+- [x] **Fork tag push in release finish (closes #2218)**: after syncing the fork's `dev` and `main`, `./aixcl release finish` pushes every upstream tag the fork lacks: the new release tag and any older gaps. It never pushes local-only tags. A failed push prints the manual command and does not fail finish. Covered by the library test `test-15-release-fork-tags`, which uses throwaway local repositories.
+
+### Documentation
+
+- [x] **Standard fork setup (closes #2220)**: the `DEVELOPMENT.md` Fork Workflow section now covers remote setup, fork repository settings with the reasons for each, the tags-and-releases rule, and why this repository routes work through a fork. `dev` sync commands in `DEVELOPMENT.md` and `docs/developer/development-workflow.md` use `upstream` with a fast-forward-only merge. Their release steps point to `./aixcl release` in place of the old hand-made `dev` to `main` PR.
+
 ## [v1.1.79] - 2026-12-12
 
 ### Summary
