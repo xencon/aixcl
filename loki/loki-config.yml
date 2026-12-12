@@ -26,6 +26,16 @@ common:
 # querier cannot reach and every query hangs (#2178).
 frontend:
   address: 127.0.0.1
+  # Find the in-process query scheduler within a second of start instead
+  # of waiting for the 10s default lookup (#2198).
+  scheduler_dns_lookup_period: 1s
+
+# Single ingester: skip the 15s min_ready_duration default, which only
+# lets a multi-replica ring settle before an ingester takes traffic.
+# With one instance it just delays /ready on every start (#2198).
+ingester:
+  lifecycler:
+    min_ready_duration: 0s
 
 # Query configuration
 query_range:
