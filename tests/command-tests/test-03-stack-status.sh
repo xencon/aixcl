@@ -77,6 +77,22 @@ if echo "$STATUS_OUTPUT" | grep -q "Status: Running"; then
         log_test_fail "Healthy count mismatch: $healthy_count/$total_count -- some services unhealthy"
         exit 1
     fi
+
+    # Loki must answer a real query, not just /ready: from v1.1.75 the
+    # querier could not reach the frontend and every query hung while
+    # /ready stayed green (#2178). A label query must return within 5s.
+    if echo "$STATUS_OUTPUT" | grep -qE "^[[:space:]]*(✅|\[x\]) Loki"; then
+        set +e
+        loki_labels=$(curl -sS --max-time 5 http://127.0.0.1:3100/loki/api/v1/labels 2>&1)
+        loki_exit=$?
+        set -e
+        if [ "$loki_exit" -eq 0 ] && echo "$loki_labels" | grep -q '"status":"success"'; then
+            log_test_pass "Loki answers queries"
+        else
+            log_test_fail "Loki label query failed or timed out (curl exit $loki_exit) -- query path broken"
+            exit 1
+        fi
+    fi
 else
     log_info "Stack is not running -- skipping running-stack assertions"
 fi
