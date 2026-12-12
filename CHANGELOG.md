@@ -5,6 +5,28 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.78] - 2026-12-12
+
+### Summary
+
+Alerting cleanup release: Prometheus becomes the single source of metric alert rules with promtool unit tests in CI, the GPU memory alert no longer fires just because a model is loaded, and Loki reports ready in about 1.5 seconds instead of 16, so stack start no longer ends with Loki still starting.
+
+### Upgrade Notes
+
+- [x] **Restart the stack after pulling**: `prometheus/alerts.yml` and `loki/loki-config.yml` are single-file bind mounts. A `git pull` replaces the file and the running container keeps reading the old one until restarted; a Prometheus `/-/reload` is not enough. Run `./aixcl stack restart --profile <profile>`.
+- [x] **One alert rule file (supersedes the v1.1.77 note)**: metric alert rules live only in `prometheus/alerts.yml`. Grafana keeps just the two Loki log rules, and removes its 18 duplicate rules through `deleteRules` when it restarts. The System Overview "Firing Alerts" panel now shows Prometheus alerts.
+
+### Changed
+
+- [x] **Prometheus is the single source of alert rules (closes #2191)**: 17 Grafana rules duplicated Prometheus rules and one more duplicated `PrometheusTargetDown`; all 18 are removed, along with five comment-only Grafana alerting files. The "Firing Alerts" panel is now a table over Prometheus `ALERTS`, because Grafana's alert list panel shows only Grafana-managed alerts.
+- [x] **promtool unit tests for alert rules (closes #2192)**: `prometheus/alerts.test.yml` covers each false positive fixed in #2176 and #2190 and proves the rules still fire on a real problem. CI runs it with the pinned Prometheus image.
+
+### Fixed
+
+- [x] **Loki reported starting after the rest of the stack (closes #2198)**: Loki starts in about 0.3s, but `/ready` waited about 16s for two multi-node settings: a 15s ingester readiness delay and a 10s query-scheduler lookup interval. With `min_ready_duration: 0s` and `scheduler_dns_lookup_period: 1s`, Loki is ready about 1.5s after start, measured live on every run.
+- [x] **GPU memory alert fired while a model was loaded (closes #2190)**: Ollama fills VRAM on purpose, so `GPUHighMemoryUsage` now stays quiet while a model is resident. It still fires when VRAM stays above 90% with no model loaded, and when the Ollama model metrics are missing. The annotations now name the GPU by uuid.
+- [x] **Vault messages suggested loopback pinentry (closes #2193)**: CLI hints and the escape-hatch ADR no longer suggest `--pinentry-mode loopback`; vault help explains how the gpg-agent cache works instead.
+
 ## [v1.1.77] - 2026-12-12
 
 ### Summary
