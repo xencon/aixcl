@@ -228,24 +228,16 @@ See `.claude/skills/release/SKILL.md` for the full release workflow.
 
 ## GPG Pitfalls
 
-### Pitfall: GPG signing is human-only
+### Pitfall: Signing without a cached passphrase
 
-**What happens:** Agent attempts to commit with a GPG signature but fails because
-the agent has no TTY available for pinentry. The commit may appear to succeed due
-to cached passphrase in gpg-agent, but cannot be reliably automated.
+**What happens:** An agent runs `git commit` with no TTY; if the passphrase
+is not cached, pinentry hangs or garbles the shell -- and the failure is not
+visible until it has happened.
 
-**Why:** The working pattern is: agent stages changes and provides the exact
-`git commit` command; the human runs it. An agent-invoked commit CAN succeed if
-the gpg-agent passphrase cache is warm from a recent human commit, but must never
-be relied on.
-
-**Fix:** Agent-staged changes should be followed by human verification:
-```bash
-# Agent staging commands:
-git add <files>
-# Then provide exact command for human to run:
-git commit -m "chore: update"
-```
+**Fix:** Commit only after the cache check in
+`docs/developer/gpg-signed-commits.md` ("Agents and Automation") passes,
+under `timeout 30`. Otherwise stage and hand the exact `git commit` command
+to the operator. Never fall back to loopback pinentry or `--no-gpg-sign`.
 
 ---
 

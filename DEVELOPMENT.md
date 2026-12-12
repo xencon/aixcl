@@ -226,16 +226,18 @@ Allowed types: `fix`, `feat`, `refactor`, `docs`, `test`, `chore`, `ci`
 
 ### GPG-Signed Commits
 
-Commits pushed to `main` and `dev` **must be GPG-signed by the human
-operator**. Honest scoping of this rule:
+Commits pushed to `main` and `dev` **must be GPG-signed with the human
+operator's key**. Honest scoping of this rule:
 
 - CI reports unsigned commits on pushes to `main`/`dev`
   (`commit-signature-check.yml`) but the check is **non-blocking**;
   enforcement is by maintainer discipline.
-- Agents running without a TTY cannot complete GPG pinentry. An agent
-  asked to push signed commits must surface that limitation and hand the
-  push to the operator -- never disable signing or bypass the requirement
-  silently. Local working branches that are not pushed may be unsigned.
+- Agents running without a TTY cannot complete GPG pinentry. In a
+  supervised interactive session an agent may commit only after the
+  signing-key cache check passes (`docs/developer/gpg-signed-commits.md`);
+  otherwise it hands the commit to the operator -- never disable signing
+  or bypass the requirement. Local working branches that are not pushed
+  may be unsigned.
 
 **Setup** (run once per developer):
 ```bash

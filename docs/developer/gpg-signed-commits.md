@@ -11,7 +11,7 @@ All commits to the `main` and `dev` branches must be cryptographically signed us
 - **Compliance**: Supports SOC 2 / ISO 27001 compliance objectives
 - **Security**: Protection against compromised GitHub credentials
 
-**Honest scoping of enforcement**: CI reports unsigned commits on pushes to `main` and `dev` via `.github/workflows/commit-signature-check.yml`, but the check is **non-blocking** -- enforcement is by maintainer discipline. Agents cannot complete GPG pinentry (no TTY) and must hand commits to the human operator rather than bypass signing; see `docs/developer/agent-pitfalls.md`.
+**Honest scoping of enforcement**: CI reports unsigned commits on pushes to `main` and `dev` via `.github/workflows/commit-signature-check.yml`, but the check is **non-blocking** -- enforcement is by maintainer discipline. Agents have no TTY for pinentry: they may sign only in a supervised interactive session when the passphrase is already cached (see "Agents and Automation"), and otherwise hand commits to the human operator rather than bypass signing; see `docs/developer/agent-pitfalls.md`.
 
 ### Scope: Human Developers Only
 
@@ -23,6 +23,12 @@ All commits to the `main` and `dev` branches must be cryptographically signed us
 - **Never Shared**: Keys are individual and non-transferable
 
 ### Agent Keys: Future Scope
+
+A supervised interactive session -- the operator present, commits authorized
+in that session, the passphrase entered by the operator -- is not an
+automated process: the operator remains the author and signs through their
+own gpg-agent. The rules below apply to unattended automation (CI, cron,
+background agents), which must never use a human key.
 
 **AI agents or CI/CD automation requiring GPG signing is NOT covered here.**
 
@@ -175,15 +181,28 @@ In emergencies, repository admins can:
 ## Agents and Automation
 
 There is **no bot GPG key** in this repository, and CI does not create
-signed commits. AI agents running without a TTY cannot complete GPG
-pinentry: the correct behavior is to stage the changes, provide the exact
-`git commit` command, and hand signing to the human operator -- never
-disable signing, never use `--no-gpg-sign`, never use `--no-verify`.
+signed commits. An agent in a supervised interactive session may run
+`git commit` only when the operator's signing key is already cached in
+gpg-agent, so pinentry can never be triggered from a shell without a TTY:
 
-If automated signing is ever introduced (bot key in CI), it requires a
-separate key with a distinct bot identity, storage in a secret vault, and
-an audit trail -- treat it as a `[SECURITY]`-flagged change requiring
-explicit maintainer approval.
+```bash
+grip=$(gpg --list-secret-keys --with-colons --with-keygrip \
+  "$(git config user.signingkey)" |
+  awk -F: '/^(sec|ssb):/{cap=$12} /^grp:/{if(cap ~ /s/){print $10; exit}}')
+gpg-connect-agent "keyinfo $grip" /bye |
+  awk '$1=="S"{exit !($7=="1")}' && timeout 30 git commit ...
+```
+
+If the check fails, stage the changes and hand the exact `git commit`
+command to the operator. The operator controls the cache window in
+`~/.gnupg/gpg-agent.conf` (`default-cache-ttl`, `max-cache-ttl`) and can
+end it at any time with `gpgconf --reload gpg-agent`.
+
+Never: `--no-gpg-sign`, `--no-verify`, `--pinentry-mode loopback`, or
+changes to gpg/git signing configuration. Unattended automation (CI, cron,
+background agents) never signs with a human key; a bot key would need a
+distinct identity, vault storage, and an audit trail -- a
+`[SECURITY]`-flagged change requiring explicit maintainer approval.
 
 ## Troubleshooting
 
