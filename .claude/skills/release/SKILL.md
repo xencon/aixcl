@@ -9,7 +9,7 @@ compatibility: Agent Skills open standard (any compatible client)
 disable-model-invocation: true
 metadata:
   category: workflow
-  version: "2.3"
+  version: "2.4"
 ---
 
 # Skill: release
@@ -84,9 +84,14 @@ After the release PR merges to main:
 ./aixcl release tag
 ```
 
-Pulls upstream main, verifies the changelog entry landed, creates the
-annotated tag, pushes it to upstream (where the release workflow fires),
-and waits for the GitHub release to publish.
+Checks that the signing key can sign without a hidden prompt (a terminal
+for pinentry, or the key already cached in gpg-agent), pulls upstream
+main, verifies the changelog entry landed, creates the tag GPG-signed
+(`git tag -s`) and verifies its signature, pushes it to upstream (where
+the release workflow fires), and waits for the GitHub release to publish.
+If the key is not cached in an agent session, hand
+`./aixcl release tag` to the operator. Tags up to v1.1.80 are unsigned;
+published tags are never re-signed.
 
 ### Step 5 -- Announcement (judgment)
 
