@@ -84,7 +84,11 @@ groups:
           description: "PostgreSQL connections are above 80% of max_connections for more than 5 minutes. Current: {{ $value }}%"
 
       - alert: PostgreSQLLowCacheHitRatio
-        expr: rate(pg_stat_database_blks_hit[5m]) / (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) < 0.90
+        # Requires >10 block accesses/s: at idle traffic a single disk read
+        # swings the ratio below 90% (observed 0.89 on admin at ~1 block/s).
+        expr: |
+          (rate(pg_stat_database_blks_hit[5m]) / (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) < 0.90)
+          and (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) > 10
         for: 10m
         labels:
           severity: warning
