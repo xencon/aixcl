@@ -90,7 +90,7 @@ main, verifies the changelog entry landed, creates the tag GPG-signed
 (`git tag -s`) and verifies its signature, pushes it to upstream (where
 the release workflow fires), and waits for the GitHub release to publish.
 If the key is not cached in an agent session, hand
-`./aixcl release tag` to the operator. Tags up to v1.1.80 are unsigned;
+`./aixcl release tag` to the operator. Tags up to v1.1.79 are unsigned;
 published tags are never re-signed.
 
 ### Step 5 -- Announcement (judgment)

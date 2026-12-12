@@ -5,41 +5,34 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
-## [v1.1.81] - 2026-12-12
-
-### Summary
-
-Signed release tags: `./aixcl release tag` now creates GPG-signed, verified tags, and v1.1.81 is the first signed release tag.
-
-### Upgrade Notes
-
-- [x] **Signing key required for release tag**: `./aixcl release tag` needs `user.signingkey` configured. Without a terminal (an agent session), the key must already be cached in gpg-agent; otherwise the command stops before any side effect and should be run from a terminal. Verify a release with `git tag -v v1.1.81`. Tags up to and including v1.1.80 stay unsigned; published tags are never re-signed.
-
-### Security
-
-- [x] **GPG-signed release tags (PR #2228, operator override)**: `release tag` creates the tag with `git tag -s` and verifies it with `git tag -v` before pushing. If signing or verification fails, the tag is removed, so an unsigned tag is never pushed. A readiness check runs before any checkout or pull: a signing key must be configured and, without a terminal, cached in gpg-agent (the same check used for agent commits). Covered by the library test `test-16-release-signed-tag`, which uses a throwaway GPG home. Documented in `docs/developer/gpg-signed-commits.md` and the release skill.
-
-### Fixed
-
-- [x] **Failed tag push no longer ignored (PR #2228)**: `release tag` used to ignore a failed `git push` of the tag and wait 300 seconds for a release that could not appear. It now stops with the retry command.
-
 ## [v1.1.80] - 2026-12-12
 
 ### Summary
 
-Fork hygiene release: `release finish` now keeps the fork's tags in step with upstream, and the standard contributor-fork setup is documented alongside fork-aware sync commands.
+Release hygiene release: release tags are GPG-signed and verified, `release finish` keeps the fork's tags in step with upstream, the changelog draft includes `[OVERRIDE]` commits, and the standard contributor-fork setup is documented. v1.1.80 is the first signed release tag.
 
 ### Upgrade Notes
 
+- [x] **Signing key required for release tag**: `./aixcl release tag` needs `user.signingkey` configured. Without a terminal (an agent session), the key must already be cached in gpg-agent; otherwise the command stops before any side effect and should be run from a terminal. Verify a release with `git tag -v v1.1.80`. Tags up to and including v1.1.79 are unsigned.
 - [x] **Forks**: configure a fork as described in `DEVELOPMENT.md` under "Fork Workflow": Issues, Wiki and Actions off; branches and tags mirror upstream; no GitHub Releases on the fork. Sync `dev` with `git fetch upstream` and `git merge --ff-only upstream/dev`, not `git pull origin dev`.
+- [x] **Re-cut release**: v1.1.80 was re-cut to fold in the briefly published v1.1.81 and the changelog-draft fix. v1.1.81 was withdrawn. If you fetched either tag earlier, refresh with `git fetch upstream --tags --force` and delete any local v1.1.81 tag.
+
+### Security
+
+- [x] **GPG-signed release tags (PR #2228, operator override)**: `release tag` creates the tag with `git tag -s` and verifies it with `git tag -v` before pushing. If signing or verification fails, the tag is removed, so an unsigned tag is never pushed. A readiness check runs before any checkout or pull: a signing key must be configured and, without a terminal, cached in gpg-agent (the same check used for agent commits). Covered by the library test `test-16-release-signed-tag`. Documented in `docs/developer/gpg-signed-commits.md` and the release skill.
 
 ### Added
 
-- [x] **Fork tag push in release finish (closes #2218)**: after syncing the fork's `dev` and `main`, `./aixcl release finish` pushes every upstream tag the fork lacks: the new release tag and any older gaps. It never pushes local-only tags. A failed push prints the manual command and does not fail finish. Covered by the library test `test-15-release-fork-tags`, which uses throwaway local repositories.
+- [x] **Fork tag push in release finish (closes #2218)**: after syncing the fork's `dev` and `main`, `./aixcl release finish` pushes every upstream tag the fork lacks: the new release tag and any older gaps. It never pushes local-only tags. A failed push prints the manual command and does not fail finish. Covered by the library test `test-15-release-fork-tags`.
+
+### Fixed
+
+- [x] **Changelog draft includes OVERRIDE commits (closes #2235)**: `release prep` drafts the changelog with git-cliff, which skipped commits titled `[OVERRIDE] type: ...` as unparseable, so the draft for an override-only release came out empty. A preprocessor in `cliff.toml` now strips the prefix, and the commit lands in its conventional group. Covered by the library test `test-17-changelog-draft-override`.
+- [x] **Failed tag push no longer ignored (PR #2228)**: `release tag` used to ignore a failed `git push` of the tag and wait 300 seconds for a release that could not appear. It now stops with the retry command.
 
 ### Documentation
 
-- [x] **Standard fork setup (closes #2220)**: the `DEVELOPMENT.md` Fork Workflow section now covers remote setup, fork repository settings with the reasons for each, the tags-and-releases rule, and why this repository routes work through a fork. `dev` sync commands in `DEVELOPMENT.md` and `docs/developer/development-workflow.md` use `upstream` with a fast-forward-only merge. Their release steps point to `./aixcl release` in place of the old hand-made `dev` to `main` PR.
+- [x] **Standard fork setup (closes #2220)**: the `DEVELOPMENT.md` Fork Workflow section covers remote setup, the fork repository settings with the reason for each, the tags-and-releases rule, and why this repository routes work through a fork. `dev` sync commands in `DEVELOPMENT.md` and `docs/developer/development-workflow.md` use `upstream` with a fast-forward-only merge. Their release steps point to `./aixcl release` in place of the old hand-made `dev` to `main` PR.
 
 ## [v1.1.79] - 2026-12-12
 
