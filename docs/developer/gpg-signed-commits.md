@@ -217,10 +217,10 @@ keyinfo check shown above. If the check fails, hand
 Verify a release tag:
 
 ```bash
-git tag -v v1.1.81
+git tag -v v1.1.80
 ```
 
-Tags up to and including v1.1.80 predate this and are unsigned. Published
+Tags up to and including v1.1.79 predate this and are unsigned. Published
 tags are never re-signed: a re-created tag would not replace the copy in
 existing clones, so signing starts with the next release.
 
