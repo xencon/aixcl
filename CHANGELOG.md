@@ -5,6 +5,30 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.79] - 2026-12-12
+
+### Summary
+
+Ready-to-code release: a fresh sys install now pulls a verified coding model, qwen3.5:4b, on its first start, and Loki is documented as a store for app-pushed logs, so Grafana no longer carries log alerts that could never fire.
+
+### Upgrade Notes
+
+- [x] **First sys start downloads the default model**: if `qwen3.5:4b` is not installed, `./aixcl stack start --profile sys` pulls it once (about 3.4 GB) after services are healthy. A failed pull only warns. Set `AIXCL_SKIP_DEFAULT_MODEL=1` to skip it, or change `DEFAULT_MODEL` in `config/profiles/sys.env`. The bld profile does not pull a model.
+- [x] **Grafana holds no alert rules**: all alerting is in `prometheus/alerts.yml`. Grafana removes its two old Loki log rules through `deleteRules` when it restarts.
+
+### Added
+
+- [x] **Profile default model (closes #2210)**: `DEFAULT_MODEL` in a profile env file now takes effect. `stack start` pulls the model through the same path as `./aixcl models add`, only when it is missing. The sys default is `qwen3.5:4b`, an official Ollama library model (Apache 2.0, layer hashes checked against the library page). It stays fully on an 8 GB GPU at the platform's 32K context and returns structured tool calls. `qwen2.5-coder:7b` was evaluated and rejected: it returned tool calls as plain text. Covered by the new library test `test-14-default-model`.
+
+### Changed
+
+- [x] **Loki is store-only (closes #2194)**: the platform does not ship container logs (Alloy is deprecated), so Grafana's two Loki rules, which could never fire, are removed. Loki and its Grafana datasource stay for logs that apps push to it. The README, service contract and security runbook point to `./aixcl stack logs` for container logs.
+- [x] **Docs use qwen3.5:4b**: README quick start, `models` help and developer guides replace the `qwen2.5-coder:0.5b` examples.
+
+### Removed
+
+- [x] **Unused Grafana dashboard backups (closes #2208)**: `grafana/provisioning/dashboards-backup/` is removed; no dashboard provider loaded it.
+
 ## [v1.1.78] - 2026-12-12
 
 ### Summary
