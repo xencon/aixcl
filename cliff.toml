@@ -34,6 +34,9 @@ conventional_commits = true
 filter_unconventional = true
 split_commits = false
 commit_preprocessors = [
+  # [OVERRIDE] commits (AGENTS.md Section 8) are not conventional until the
+  # prefix is stripped; without this they fail parsing and are skipped (#2235)
+  { pattern = '^\[OVERRIDE\] ', replace = "" },
   { pattern = '\(#(\d+)\)', replace = "(Closes #${1})" },
 ]
 commit_parsers = [
@@ -44,7 +47,6 @@ commit_parsers = [
   { message = "^docs", group = "Documentation" },
   { message = "^test", group = "Changed" },
   { message = "^ci", group = "Changed" },
-  { message = "^\\[OVERRIDE\\]", group = "Changed" },
   { message = "^Merge", skip = true },
   { message = "^Sync", skip = true },
   { message = "^Release", skip = true },
