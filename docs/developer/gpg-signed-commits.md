@@ -204,6 +204,26 @@ background agents) never signs with a human key; a bot key would need a
 distinct identity, vault storage, and an audit trail -- a
 `[SECURITY]`-flagged change requiring explicit maintainer approval.
 
+## Release Tags
+
+Release tags are signed too. `./aixcl release tag` creates the tag with
+`git tag -s` using `user.signingkey`, verifies it with `git tag -v`, and
+only then pushes it. Before any side effect it checks that signing cannot
+hang on a hidden prompt: on a terminal pinentry may prompt; without one
+(an agent session) the key must already be cached in gpg-agent, the same
+keyinfo check shown above. If the check fails, hand
+`./aixcl release tag` to the operator.
+
+Verify a release tag:
+
+```bash
+git tag -v v1.1.81
+```
+
+Tags up to and including v1.1.80 predate this and are unsigned. Published
+tags are never re-signed: a re-created tag would not replace the copy in
+existing clones, so signing starts with the next release.
+
 ## Troubleshooting
 
 ### "gpg failed to sign the data"

@@ -140,9 +140,54 @@ EOF
     echo "  4. After the PR merges: $0 release tag"
 }
 
+# Release tags are GPG-signed with the operator's key, like commits. Check
+# before any side effect that signing cannot hang on a hidden prompt: a
+# signing key must be configured and, without a terminal for pinentry, its
+# passphrase must already be cached in gpg-agent (or the key has none).
+_release_signing_ready() {
+    local key grip
+    key=$(git config --get user.signingkey 2>/dev/null || true)
+    if [ -z "$key" ]; then
+        echo "[ ] Error: no signing key configured (git config user.signingkey)"
+        echo "   Release tags are GPG-signed -- see docs/developer/gpg-signed-commits.md"
+        return 1
+    fi
+    if [ -t 0 ]; then
+        return 0
+    fi
+    grip=$(gpg --list-secret-keys --with-colons --with-keygrip "$key" 2>/dev/null |
+        awk -F: '/^(sec|ssb):/{cap=$12} /^grp:/{if(cap ~ /s/){print $10; exit}}')
+    if [ -n "$grip" ] && gpg-connect-agent "keyinfo $grip" /bye 2>/dev/null |
+        awk '$1=="S"{exit !($7=="1" || $8=="C")}'; then
+        return 0
+    fi
+    echo "[ ] Error: signing key $key is not cached and there is no terminal to prompt"
+    echo "   Run ./aixcl release tag from a terminal, or cache the key first"
+    return 1
+}
+
+# Create the release tag signed (git tag -s) and verify the signature before
+# anything is pushed. On failure no tag is left behind.
+_release_create_signed_tag() {
+    local tag="$1"
+    if ! timeout 120 git tag -s "$tag" -m "Release ${tag}" > /dev/null 2>&1; then
+        git tag -d "$tag" > /dev/null 2>&1 || true
+        echo "[ ] Error: could not create signed tag ${tag}"
+        return 1
+    fi
+    if ! git tag -v "$tag" > /dev/null 2>&1; then
+        git tag -d "$tag" > /dev/null 2>&1 || true
+        echo "[ ] Error: signature on tag ${tag} does not verify -- tag removed"
+        return 1
+    fi
+    echo "[x] Tag ${tag} created and signed"
+    return 0
+}
+
 _release_tag() {
     _release_require_gh || return 1
     _release_versions || return 1
+    _release_signing_ready || return 1
 
     # After the release PR merges, the changelog on upstream main carries the
     # next version while the tag does not exist yet.
@@ -164,8 +209,12 @@ _release_tag() {
     fi
     echo "[x] main is at the ${RELEASE_NEXT} release merge"
 
-    git tag "$RELEASE_NEXT" -m "Release ${RELEASE_NEXT}"
-    git push upstream "$RELEASE_NEXT"
+    _release_create_signed_tag "$RELEASE_NEXT" || return 1
+    if ! git push upstream "$RELEASE_NEXT"; then
+        echo "[ ] Error: could not push tag ${RELEASE_NEXT} to upstream"
+        echo "   Retry: git push upstream ${RELEASE_NEXT}"
+        return 1
+    fi
     echo "[x] Tag ${RELEASE_NEXT} pushed to upstream"
 
     echo "Waiting for release workflow to publish..."
