@@ -131,7 +131,7 @@ Feature Branch -> Dev -> Main
 4. **Release to `main` with `./aixcl release`:**
    ```bash
    ./aixcl release prep    # release issue, branch, changelog draft
-   ./aixcl release tag     # after the release PR merges to main
+   ./aixcl release tag     # signed tag, after the release PR merges to main
    ./aixcl release finish  # main into dev, then fork branches and tags
    ```
    The release PR goes from the release branch that `prep` creates to
