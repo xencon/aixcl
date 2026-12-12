@@ -110,10 +110,15 @@ Feature Branch -> Dev -> Main
 
 1. **Create feature branch FROM `dev`:**
    ```bash
+   git fetch upstream
    git checkout dev
-   git pull origin dev
+   git merge --ff-only upstream/dev
    git checkout -b issue-<number>/<description>
    ```
+   `dev` comes from `upstream`, the canonical repository; `origin` is
+   your fork and may lag behind it (see Fork Workflow below). Always
+   fetch first: a stale remote-tracking ref makes `--ff-only` report
+   "Already up to date" instead of failing.
 
 2. **Develop and quick test locally**
 
@@ -123,17 +128,16 @@ Feature Branch -> Dev -> Main
    # Merge to dev after CODEOWNERS review
    ```
 
-4. **Create PR from `dev` to `main` when ready for release:**
+4. **Release to `main` with `./aixcl release`:**
    ```bash
-   gh pr create --title "Release X.Y.Z" --base main --head dev
-   # Merge to main after final testing
+   ./aixcl release prep    # release issue, branch, changelog draft
+   ./aixcl release tag     # after the release PR merges to main
+   ./aixcl release finish  # main into dev, then fork branches and tags
    ```
-
-   When creating a promotion PR from `dev` to `main`:
-   - Use the same PR template as feature PRs
-   - Title format: `Release X.Y.Z (#<release-issue>)`
-   - Ensure all CI checks pass on `dev` before opening the promotion PR
-   - Assign the PR and add `component:infrastructure` label
+   The release PR goes from the release branch that `prep` creates to
+   `main`; do not open a hand-made `dev` to `main` PR. The full
+   procedure, including the retrospective, changelog and announcement,
+   is in `.claude/skills/release/SKILL.md`.
 
 ### Emergency Workflow Override
 
@@ -176,7 +180,25 @@ canonical repo; forks follow these adaptations:
 
 - **Remotes:** `origin` is your fork, `upstream` is the canonical repo
   (xencon/aixcl). Sync `dev`/`main` from upstream; never push to upstream
-  directly -- contribute via PRs from the fork.
+  directly -- contribute via PRs from the fork. One-time setup after
+  cloning the fork:
+  ```bash
+  git remote add upstream git@github.com:xencon/aixcl.git
+  ```
+- **Fork repository settings:** a fork is a copy used only to push PR
+  branches. Turn off Issues, Wiki and Actions on it. Issues are filed
+  upstream, docs live in the repository, and upstream CI tests every
+  PR; fork Actions would only repeat those runs on every push.
+- **Tags and releases:** the fork's branches and tags mirror upstream.
+  `./aixcl release finish` syncs `dev`, `main` and any missing tags to
+  the fork. GitHub Releases stay upstream only: GitHub never copies them
+  to forks, and `release.yml` refuses to publish from a fork, so a fork
+  showing tags but no releases is correct.
+- **Why this repository uses a fork:** in a typical project, maintainers
+  with write access branch in the canonical repository, and only outside
+  contributors work from forks. All work here goes through a fork on
+  purpose, so the contributor path is exercised the way it would be at
+  scale.
 - **Local-only branches** (work that will not be pushed) may use the
   Emergency Workflow Override (AGENTS.md Section 8) standing for the
   duration of that work, since fork-local issues would never be triaged.
