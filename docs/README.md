@@ -31,6 +31,10 @@ This file is the complete index of `docs/`. Every file under `docs/` must be lis
 - [`02_profiles.md`](architecture/governance/02_profiles.md) -- Stack profile definitions
 - [`03_stack_status.md`](architecture/governance/03_stack_status.md) -- Stack status specification
 - [`service_contracts/`](architecture/governance/service_contracts/) -- Service dependency contracts (runtime and bld profiles)
+  - [`README.md`](architecture/governance/service_contracts/README.md) -- Contract index and conventions
+  - [`runtime/ollama.md`](architecture/governance/service_contracts/runtime/ollama.md) -- Ollama (runtime core)
+  - [`bld/persistence.md`](architecture/governance/service_contracts/bld/persistence.md) -- Persistence stack
+  - [`bld/observability.md`](architecture/governance/service_contracts/bld/observability.md) -- Observability stack
 
 ### Decision Records (`architecture/decisions/`)
 

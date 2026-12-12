@@ -58,93 +58,12 @@ jobs:
           fi
           echo "Previous tag: $PREVIOUS_TAG"
 
-          # Run awk transformation: extract CHANGELOG section, emit release notes in RELEASE_TEMPLATE v3.0 format
-          awk -v VERSION="$VERSION" -v PREV="$PREVIOUS_TAG" '
-            # Locate the section for this version
-            index($0, "## [" VERSION "]") == 1 { in_section=1; next }
-            index($0, "## [") == 1 && in_section { in_section=0 }
-            !in_section { next }
+          # Render the CHANGELOG entry as release notes (.github/RELEASE_TEMPLATE.md).
+          # The script carries every section -- none is dropped (#2255) -- and is
+          # covered by the library test test-18-release-notes.
+          bash scripts/utils/release-notes.sh "$VERSION" "$PREVIOUS_TAG" CHANGELOG.md > /tmp/release-notes.md || true
 
-            # Section header detection (accept both ###Summary and ### Summary)
-            match($0, /^###[ \t]*Summary/) { section="Summary"; is_summary=1; next }
-            match($0, /^###[ \t]*Fixed/)    { section="Fixed";    next }
-            match($0, /^###[ \t]*Changed/)  { section="Changed";  next }
-            match($0, /^###[ \t]*Added/)    { section="Added";    next }
-            match($0, /^###[ \t]*Removed/)  { section="Removed";  next }
-
-            # End on unknown header or separator
-            match($0, /^###[ \t]*[^ \t]/) || $0 == "---" { section=""; is_summary=0; next }
-
-            # Capture summary paragraph (first non-empty line after ###Summary)
-            is_summary && $0 != "" { summary_text=$0; is_summary=0; next }
-            is_summary { next }
-
-            # Collect checklist items only within recognised sections
-            section != "" && $1 == "-" && $2 == "[x]" {
-              $1=""; $2=""
-              sub(/^[ \t]+/, "")
-              item=$0
-
-              # Strip surrounding **bold** markers
-              gsub(/^\*\*/, "", item)
-              gsub(/\*\*:/, ":", item)
-              gsub(/\*\*$/, "", item)
-
-              # Normalise "(Fixes #N)" and "(fixes #N)" to "(#N)"
-              gsub(/\(Fixes #/, "(#", item)
-              gsub(/\(fixes #/, "(#", item)
-
-              # Store in the appropriate section list
-              if (section == "Fixed")    { fixed[++fi] = item }
-              if (section == "Changed")  { changed[++ch] = item }
-              if (section == "Added")    { added[++ad] = item }
-              if (section == "Removed")  { removed[++re] = item }
-              next
-            }
-
-            END {
-              # Emit release notes in RELEASE_TEMPLATE.md v3.0 format
-              print "## AIXCL " VERSION
-              print ""
-              if (summary_text != "") print summary_text
-              print ""
-              heading = "### What\x27s New in " VERSION
-              print heading
-              print ""
-
-              if (ad > 0) {
-                print "#### Added"
-                for (i=1; i<=ad; i++) print "- ✅ " added[i]
-                print ""
-              }
-              if (ch > 0) {
-                print "#### Changed"
-                for (i=1; i<=ch; i++) print "- ✅ " changed[i]
-                print ""
-              }
-              if (fi > 0) {
-                print "#### Fixed"
-                for (i=1; i<=fi; i++) print "- ✅ " fixed[i]
-                print ""
-              }
-              if (re > 0) {
-                print "#### Removed"
-                for (i=1; i<=re; i++) print "- ✅ " removed[i]
-                print ""
-              }
-
-              print "### Documentation"
-              print "- [Getting Started](README.md)"
-              print "- [Development Workflow](docs/developer/development-workflow.md)"
-              print "- [Changelog](CHANGELOG.md)"
-              print ""
-              print "---"
-              print ""
-              print "**Full Changelog**: [" PREV "..." VERSION "](../../compare/" PREV "..." VERSION ")"
-            }
-          ' CHANGELOG.md > /tmp/release-notes.md
-
-          if [ -s /tmp/release-notes.md ] && grep -qE '^#### (Added|Changed|Fixed|Removed)' /tmp/release-notes.md; then
+          if [ -s /tmp/release-notes.md ] && grep -qE '^(#### |### Upgrade Notes)' /tmp/release-notes.md; then
             echo "Generated release notes for $VERSION"
             cat /tmp/release-notes.md
           else
@@ -154,7 +73,7 @@ jobs:
               echo ""
               echo "Release ${VERSION}"
               echo ""
-              echo "### Documentation"
+              echo "### Resources"
               echo "- [Getting Started](README.md)"
               echo "- [Development Workflow](docs/developer/development-workflow.md)"
               echo "- [Changelog](CHANGELOG.md)"

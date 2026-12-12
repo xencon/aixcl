@@ -13,7 +13,8 @@ which runs inside containers).
 | `init-volumes.sh` | Creates the external Docker volumes shared across contexts. |
 | `validate-volume-consistency.sh` | Checks volume declarations across compose files. |
 | `setup-gpg.sh` | One-time GPG signing setup per developer. |
-| `setup-hooks.sh` | Installs the git pre-commit/pre-push hooks. |
+| `setup-hooks.sh` | Installs the git hooks: the pre-commit framework's commit-time and push-time hooks, or the `scripts/hooks/pre-commit` fallback when the framework is absent. |
+| `release-notes.sh` | Renders GitHub release notes from a CHANGELOG.md entry (`<version> <previous-tag> [changelog]`); called by `release.yml`, covered by `test-18-release-notes`. |
 | `setup-podman-rootless.sh` | Podman rootless + CDI GPU setup. |
 | `start-devcontainer-podman.sh` | Devcontainer bring-up under Podman. |
 | `trace-llm-call.sh` | LLM call tracing wrapper for app builders (JSON-lines + optional Loki push). |

@@ -19,11 +19,33 @@ This test suite executes actual `./aixcl` commands and validates system state ch
 ```
 tests/
 +-- run-tests.sh              # Main test runner (report written to /tmp/aixcl-test-results.md)
++-- run-lib-tests.sh          # Library tests only (used by the pre-push hook)
++-- run-security-tests.sh     # Security tests (used by the pre-push hook and ./aixcl test all)
 +-- lib/
 |   +-- test-framework.sh     # Assertions and utilities
 |   +-- state-capture.sh      # State management
-|   `-- cleanup.sh            # Cleanup utilities
-+-- command-tests/            # Individual CLI command tests
+|   +-- cleanup.sh            # Cleanup utilities
+|   `-- tests/                # Pure shell library unit tests (no stack needed)
+|       +-- test-00-lib-functions.sh
+|       +-- test-01-profile-services.sh
+|       +-- test-02-vault-bootstrap-agents.sh
+|       +-- test-03-stack-helpers.sh
+|       +-- test-04-setup-podman-permissions.sh
+|       +-- test-05-stack-lock.sh
+|       +-- test-06-uid-audit.sh
+|       +-- test-07-app-parser.sh
+|       +-- test-08-cli-review-regressions.sh
+|       +-- test-09-test-backups.sh
+|       +-- test-10-client-names.sh
+|       +-- test-11-wildcard-listeners.sh
+|       +-- test-12-profile-containers.sh
+|       +-- test-13-stale-containers.sh
+|       +-- test-14-default-model.sh
+|       +-- test-15-release-fork-tags.sh
+|       +-- test-16-release-signed-tag.sh
+|       +-- test-17-changelog-draft-override.sh
+|       `-- test-18-release-notes.sh
++-- command-tests/            # Individual CLI command tests (need the stack)
 |   +-- test-00-preflight.sh
 |   +-- test-01-stack-token-reload.sh
 |   +-- test-02-stack-start.sh
@@ -36,9 +58,13 @@ tests/
 |   +-- test-09-network-bindings.sh
 |   +-- test-10-bld-profile.sh
 |   `-- test-99-stack-stop.sh
-`-- workflow-tests/
-    +-- test-postgres-password-resync.sh
-    `-- test-readme-quickstart.sh
++-- workflow-tests/           # README Quick Start and password resync workflows
+|   +-- test-postgres-password-resync.sh
+|   `-- test-readme-quickstart.sh
++-- apps/                     # App-layer API tests (skip when the stack is down)
+|   `-- test-inference-api.sh
+`-- security/                 # Network binding and JSON generation security tests
+    `-- test_openwebui_json.sh
 ```
 
 ## Quick Start
@@ -217,5 +243,8 @@ Model downloads can take several minutes. Use `--quick` to skip:
 
 - Tests run **sequentially** to avoid conflicts
 - First failure stops the entire suite
-- Each test is independent (starts/stops its own stack)
+- Tests are **not** independent: they share one stack. `test-02` starts it,
+  later command tests restart or reconfigure it, and `test-99-stack-stop`
+  stops it. In `./aixcl test all` the suites run command, workflow, lib,
+  apps, then security, so the apps tests find the stack stopped (#2248)
 - Report is Markdown format for easy viewing in GitHub

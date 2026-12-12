@@ -8,9 +8,10 @@
 
 ## Pre-release retrospective (Step 2)
 
-Open a dedicated discussion thread and post agent observations. This step is
-advisory -- the human may proceed once formal CI and review checks are
-complete, even if one agent has nothing material to add.
+Open a dedicated discussion thread with the agent's observations. This step
+is advisory -- the human may proceed once formal CI and review checks are
+complete. Any other contributor (human or agent) may add observations in the
+same thread.
 
 ```bash
 # Repository and category IDs are xencon/aixcl constants; re-derive with
@@ -21,19 +22,20 @@ mutation {
     repositoryId: "R_kgDOMOfaEA",
     categoryId: "DIC_kwDOMOfaEM4C_SO-",
     title: "Release v1.1.N retrospective",
-    body: "Pre-release retrospective for v1.1.N.\n\nBoth agents post observations below: what landed, what was deferred, and any open concerns before the tag goes out."
+    body: "Pre-release retrospective for v1.1.N.\n\n## What landed\n\n## Deferred\n\n## Verification\n\n## Open concerns\n"
   }) {
     discussion { url number id }
   }
 }'
 ```
 
-- [ ] This agent has posted its retrospective (what landed, what was deferred, open concerns)
-- [ ] The other agent has posted its retrospective, or confirmed nothing material to add
+- [ ] The retrospective covers what landed, what was deferred, verification, and open concerns
+- [ ] Every finding is raised BEFORE tagging, while the release can still absorb it
 - [ ] Human has reviewed and confirmed readiness to proceed
 
-Each agent post must include the standard agent identification block
-(AGENTS.md Section 9.5). Link the thread URL in the release PR body.
+An agent-written retrospective must end with the standard agent
+identification block (AGENTS.md Section 9.5). Link the thread URL in the
+release PR body.
 
 ## Announcement (Step 5)
 
