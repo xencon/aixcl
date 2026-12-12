@@ -84,7 +84,11 @@ groups:
           description: "PostgreSQL connections are above 80% of max_connections for more than 5 minutes. Current: {{ $value }}%"
 
       - alert: PostgreSQLLowCacheHitRatio
-        expr: rate(pg_stat_database_blks_hit[5m]) / (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) < 0.90
+        # Requires >10 block accesses/s: at idle traffic a single disk read
+        # swings the ratio below 90% (observed 0.89 on admin at ~1 block/s).
+        expr: |
+          (rate(pg_stat_database_blks_hit[5m]) / (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) < 0.90)
+          and (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) > 10
         for: 10m
         labels:
           severity: warning
@@ -103,8 +107,14 @@ groups:
           summary: "Deadlocks detected in database {{ $labels.datname }}"
           description: "PostgreSQL deadlocks detected for more than 5 minutes. Deadlock rate: {{ $value }} deadlocks/sec"
 
+      # webui is excluded: Open WebUI's SQLAlchemy pool rolls back every
+      # connection on return, so read-only requests count as rollbacks
+      # (idle baseline ~10%) and the metric cannot tell them from real ones.
       - alert: PostgreSQLHighRollbackRate
-        expr: (rate(pg_stat_database_xact_rollback[5m]) / (rate(pg_stat_database_xact_commit[5m]) + rate(pg_stat_database_xact_rollback[5m]))) * 100 > 10
+        expr: |
+          (rate(pg_stat_database_xact_rollback{datname!="webui"}[5m])
+          / (rate(pg_stat_database_xact_commit{datname!="webui"}[5m])
+          + rate(pg_stat_database_xact_rollback{datname!="webui"}[5m]))) * 100 > 10
         for: 5m
         labels:
           severity: warning
@@ -204,8 +214,10 @@ groups:
   - name: aixcl_prometheus
     interval: 30s
     rules:
+      # Evaluates only when a size retention limit is set; with time-only
+      # retention the limit is 0 and the ratio would be +Inf.
       - alert: PrometheusStorageHigh
-        expr: (prometheus_tsdb_storage_blocks_bytes / prometheus_tsdb_retention_limit_bytes) * 100 > 80
+        expr: (prometheus_tsdb_storage_blocks_bytes / (prometheus_tsdb_retention_limit_bytes > 0)) * 100 > 80
         for: 5m
         labels:
           severity: warning

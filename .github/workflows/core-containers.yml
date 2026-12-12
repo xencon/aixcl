@@ -124,6 +124,13 @@ jobs:
           curl -fsS http://127.0.0.1:11434/api/tags
           echo
 
+      - name: Loki answers queries
+        run: |
+          # /ready stays green even when queries hang (#2178); only a real
+          # query proves the query path. Fail if it does not answer in 10s.
+          curl -fsS --max-time 10 http://127.0.0.1:3100/loki/api/v1/labels
+          echo
+
       - name: Container state and logs on failure
         if: failure()
         run: |

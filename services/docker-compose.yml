@@ -15,7 +15,7 @@
 
 services:
   ollama:
-    image: docker.io/ollama/ollama:0.40.19
+    image: docker.io/ollama/ollama:0.40.22
     container_name: ollama
     pull_policy: missing
     user: "0:0"  # Start as root to set permissions, entrypoint switches to ubuntu user
@@ -355,7 +355,7 @@ services:
       retries: 3
 
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.13.5
+    image: ghcr.io/open-webui/open-webui:v0.14.0
     container_name: open-webui
     pull_policy: missing
     volumes:
@@ -420,7 +420,7 @@ services:
       start_period: 60s
 
   pgadmin:
-    image: docker.io/dpage/pgadmin4:9.19.0
+    image: docker.io/dpage/pgadmin4:9.20.0
     container_name: pgadmin
     pull_policy: missing
     network_mode: host
@@ -464,7 +464,7 @@ services:
     entrypoint: ["/usr/local/bin/pgadmin-entrypoint.sh"]
 
   prometheus:
-    image: docker.io/prom/prometheus:v3.16.0
+    image: docker.io/prom/prometheus:v3.17.0
     container_name: prometheus
     pull_policy: missing
     cap_drop:
@@ -539,7 +539,7 @@ services:
       retries: 3
 
   grafana:
-    image: docker.io/grafana/grafana:13.3.2
+    image: docker.io/grafana/grafana:13.4.0
     container_name: grafana
     pull_policy: missing
     cap_drop:
@@ -686,7 +686,7 @@ services:
           memory: 64M
 
   nvidia-gpu-exporter:
-    image: docker.io/utkuozdemir/nvidia_gpu_exporter:2.0.0
+    image: docker.io/utkuozdemir/nvidia_gpu_exporter:2.2.0
     container_name: nvidia-gpu-exporter
     pull_policy: missing
     cap_drop:
@@ -710,7 +710,7 @@ services:
     # Toolkit is absent (lib/cli/profile.sh get_profile_services).
 
   blackbox-exporter:
-    image: docker.io/prom/blackbox-exporter:v0.29.1
+    image: docker.io/prom/blackbox-exporter:v0.30.0
     container_name: blackbox-exporter
     pull_policy: missing
     # Image defaults to root only for ICMP probes; our config is HTTP-only

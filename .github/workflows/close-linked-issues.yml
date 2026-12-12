@@ -3,52 +3,63 @@ permissions:
   issues: write
   pull-requests: read
 
-# pull_request_target (not pull_request): this repo's PRs always come from
-# a fork (origin -> upstream, see AGENTS.md). GitHub Actions forces a
-# read-only GITHUB_TOKEN on pull_request-triggered workflows whenever the
-# head is a fork, regardless of the permissions block above or the repo's
-# default -- silently breaking gh issue close (#1928). pull_request_target
-# runs with the base repo's token instead, which is safe here specifically
-# because this workflow has no actions/checkout step and never executes
-# code from the PR head; it only reads the (already env-var-scoped, not
-# directly interpolated) PR body text and calls the GitHub API.
+# push to dev (not pull_request or pull_request_target): merging a PR into
+# dev is a push to dev, and push runs with the base repository's token.
+# - pull_request from a fork gets a read-only GITHUB_TOKEN, which silently
+#   broke gh issue close (#1928)
+# - pull_request_target, the fix for that, is blocked by default on public
+#   repositories since GitHub's December 2026 policy change: every run ended
+#   in startup_failure (#2160)
+# The workflow never checks out or runs code: it looks up the PR that
+# produced the pushed commit, reads its body (via env, never interpolated
+# into the script) and calls the GitHub API.
 on:
-  pull_request_target:
+  push:
     branches:
       - dev
-    types: [closed]
 
 jobs:
   close-linked-issues:
     name: Close issues linked in merged PR
-    if: github.event.pull_request.merged == true
+    # Forks have no upstream PRs to read; skip instead of a no-op run
+    if: github.repository == 'xencon/aixcl'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Extract and close linked issues
+      - name: Find the merged PR and close its linked issues
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
         run: |
-          echo "PR #${PR_NUMBER} merged to dev -- scanning body for linked issues..."
+          # PRs merged into dev whose merge produced the pushed commit
+          prs=$(gh api "repos/${REPO}/commits/${SHA}/pulls" \
+            --jq '.[] | select(.merged_at != null and .base.ref == "dev") | .number')
 
-          issue_numbers=$(echo "$PR_BODY" \
-            | grep -oiE '(fixes|closes|resolves)[[:space:]]+#[0-9]+' \
-            | grep -oE '[0-9]+' || true)
-
-          if [ -z "$issue_numbers" ]; then
-            echo "No linked issues found in PR body."
+          if [ -z "$prs" ]; then
+            echo "No merged PR for ${SHA} (direct push) -- nothing to close."
             exit 0
           fi
 
-          for issue in $issue_numbers; do
-            echo "Closing issue #${issue}..."
-            gh issue close "$issue" \
-              --repo "$REPO" \
-              --comment "Closed automatically: linked PR #${PR_NUMBER} merged to \`dev\`." \
-              && echo "Closed #${issue}" \
-              || echo "Warning: could not close #${issue} (may already be closed)"
+          for pr in $prs; do
+            echo "PR #${pr} merged to dev -- scanning body for linked issues..."
+            body=$(gh api "repos/${REPO}/pulls/${pr}" --jq '.body // ""')
+
+            issue_numbers=$(grep -oiE '(fixes|closes|resolves)[[:space:]]+#[0-9]+' <<< "$body" \
+              | grep -oE '[0-9]+' | sort -u || true)
+
+            if [ -z "$issue_numbers" ]; then
+              echo "No linked issues found in PR #${pr} body."
+              continue
+            fi
+
+            for issue in $issue_numbers; do
+              echo "Closing issue #${issue}..."
+              gh issue close "$issue" \
+                --repo "$REPO" \
+                --comment "Closed automatically: linked PR #${pr} merged to \`dev\`." \
+                && echo "Closed #${issue}" \
+                || echo "Warning: could not close #${issue} (may already be closed)"
+            done
           done
