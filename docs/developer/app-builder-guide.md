@@ -14,7 +14,7 @@ No authentication is required for local development.
 curl http://localhost:11434/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "qwen2.5-coder:0.5b",
+    "model": "qwen3.5:4b",
     "messages": [{"role": "user", "content": "Hello"}]
   }'
 ```
@@ -45,12 +45,12 @@ imported into Postgres later if volume justifies it.
 # Inline prompt
 ./scripts/utils/trace-llm-call.sh \
   --app my-app \
-  --model qwen2.5-coder:0.5b \
+  --model qwen3.5:4b \
   --prompt "Explain recursion in one sentence"
 
 # Stdin prompt (pipeline-friendly)
 echo "Explain recursion in one sentence" | \
-  ./scripts/utils/trace-llm-call.sh --app my-app --model qwen2.5-coder:0.5b
+  ./scripts/utils/trace-llm-call.sh --app my-app --model qwen3.5:4b
 ```
 
 The script prints the model response to stdout and writes a trace entry to
@@ -119,7 +119,7 @@ client = openai.OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="qwen2.5-coder:0.5b",
+    model="qwen3.5:4b",
     messages=[{"role": "user", "content": "Hello"}],
 )
 print(response.choices[0].message.content)

@@ -1,123 +1,20 @@
 # Grafana-managed alert rules
 #
-# Prometheus is the single source of alert rules (prometheus/alerts.yml,
-# validated and unit-tested in CI; #2191). Grafana shows those alerts through
-# its Prometheus and Alertmanager datasources. Only rules Prometheus cannot
-# evaluate live here: the Loki log rules (their future is tracked in #2194).
+# Grafana holds no alert rules of its own. Prometheus is the single source of
+# alert rules (prometheus/alerts.yml, validated and unit-tested in CI; #2191),
+# and Grafana shows those alerts through its Prometheus and Alertmanager
+# datasources.
 #
-# Add new metric alerts to prometheus/alerts.yml, not here.
+# The two Loki log rules were removed in #2194: the platform does not ship
+# container logs to Loki, so they could never fire. Loki stays as a store for
+# logs that apps push to it.
+#
+# deleteRules removes rules that earlier versions provisioned; Grafana does
+# not delete rules just because they disappear from this file. Add new
+# metric alerts to prometheus/alerts.yml, not here.
 
 apiVersion: 1
 
-groups:
-  # Log-based alerts
-  - name: aixcl-logs
-    interval: 30s
-    orgId: 1
-    folder: AIXCL
-    rules:
-      - uid: log-high-error-rate
-        title: High Error Log Rate
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: loki
-            model:
-              expr: >-
-                sum(rate({compose_project="services",
-                compose_service!~"grafana|loki|cadvisor|prometheus|node-exporter"} |~
-                "(?i)(error|exception|fatal|panic)" [5m]))
-              intervalMs: 1000
-              maxDataPoints: 43200
-          - refId: B
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: reduce
-              expression: A
-              reducer: last
-              conditions:
-                - type: query
-                  evaluator:
-                    type: gt
-                    params: [0]
-          - refId: C
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: B
-              conditions:
-                - type: query
-                  evaluator:
-                    type: gt
-                    params: [10]
-        noDataState: OK
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          description: Error log rate is above 10 errors per second for more than 5 minutes
-          summary: High error rate detected in logs
-
-      - uid: log-critical-errors
-        title: Critical Errors in Logs
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: loki
-            model:
-              expr: >-
-                sum(count_over_time({compose_project="services",
-                compose_service!~"grafana|loki|cadvisor|prometheus|node-exporter"} |~
-                "(?i)(out of memory|oom|database connection failed|connection refused)" [5m]))
-              intervalMs: 1000
-              maxDataPoints: 43200
-          - refId: B
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: reduce
-              expression: A
-              reducer: last
-              conditions:
-                - type: query
-                  evaluator:
-                    type: gt
-                    params: [0]
-          - refId: C
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: B
-              conditions:
-                - type: query
-                  evaluator:
-                    type: gt
-                    params: [0]
-        noDataState: OK
-        execErrState: Alerting
-        for: 1m
-        annotations:
-          description: Critical errors (OOM, database connection failures) detected in logs
-          summary: Critical errors detected in container logs
-
-# Rules that duplicated prometheus/alerts.yml (#2191). Provisioning does not
-# remove rules dropped from this file, so delete them explicitly.
 deleteRules:
   - orgId: 1
     uid: system-high-cpu
@@ -155,3 +52,7 @@ deleteRules:
     uid: gpu-unavailable
   - orgId: 1
     uid: availability-target-down
+  - orgId: 1
+    uid: log-high-error-rate
+  - orgId: 1
+    uid: log-critical-errors

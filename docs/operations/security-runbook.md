@@ -163,7 +163,7 @@ done
 
 ### Check 3 -- Log Review
 
-- [ ] Review Loki logs for security events in last 7 days
+- [ ] Review container logs for security events in last 7 days (`./aixcl stack logs`; Loki holds only logs that apps push to it)
 - [ ] Check for repeated failed authentication attempts
 - [ ] Verify no unexpected external network connections
 - [ ] Review agent action logs for anomalies
