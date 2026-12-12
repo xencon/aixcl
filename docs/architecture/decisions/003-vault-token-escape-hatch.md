@@ -47,11 +47,16 @@ fi
 ./aixcl stack start --profile sys
 ```
 
-**CI / agent / non-interactive session** (no TTY):
+**Agent / non-interactive session on a workstation** (no TTY):
 ```bash
-export VAULT_TOKEN=$(gpg --pinentry-mode loopback --decrypt .security/vault-root-token.gpg)
-./aixcl stack start --profile sys
+# Unlock the key once in an interactive terminal; gpg-agent caches the
+# passphrase, and later decrypts from a non-TTY shell succeed silently
+# for the cache lifetime (default-cache-ttl / max-cache-ttl).
+gpg --decrypt .security/vault-root-token.gpg > /dev/null
 ```
+
+Do not use `--pinentry-mode loopback`: it bypasses the gpg-agent cache and
+is disabled on hardened setups (`no-allow-loopback-pinentry`).
 
 **Or inject directly in CI**:
 ```bash
