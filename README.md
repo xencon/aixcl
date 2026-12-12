@@ -180,7 +180,7 @@ curl http://localhost:11434/v1/chat/completions \
 | Grafana | http://localhost:3000 | Username: `admin`, Password: `./aixcl vault credentials` |
 | Vault UI | http://localhost:8200 | Method: Token; decrypt the root token: `gpg -d .security/vault-root-token.gpg` |
 | Prometheus | http://localhost:9090 | No auth (localhost only) |
-| Loki | http://localhost:3100 | API only -- use Grafana for log browsing |
+| Loki | http://localhost:3100 | API only -- stores logs that apps push to it; container logs are not shipped (use `./aixcl stack logs`) |
 | Alertmanager | http://localhost:9093 | No auth (localhost only) |
 | Ollama API | http://localhost:11434 | No auth (localhost only) |
 
