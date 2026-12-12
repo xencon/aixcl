@@ -124,8 +124,8 @@ Feature Branch -> Dev -> Main
 
 3. **Create PR to `dev`:**
    ```bash
-   gh pr create --title "Description (#<issue>)" --base dev
-   # Merge to dev after CODEOWNERS review
+   ./scripts/utils/create-pr.sh   # sets assignee and labels at creation
+   # Merge to dev only after: ./aixcl checks pr-ready <pr-number>
    ```
 
 4. **Release to `main` with `./aixcl release`:**
@@ -157,12 +157,22 @@ For critical production fixes:
 1. Create hotfix branch from `main`
 2. Apply fix
 3. Create PR to `main`
-4. **Also** cherry-pick/cherry-pick to `dev` to keep branches synchronized
+4. **Also** cherry-pick to `dev` to keep branches synchronized
 
 ### Protected Branches
 
-- `main`: Requires PR review, status checks pass
-- `dev`: Requires status checks, PR recommended
+What the GitHub rulesets enforce today (single maintainer):
+
+| Branch | Enforced by ruleset | Not yet enforced |
+|--------|---------------------|------------------|
+| `main` | No deletion, no force push, changes only through a pull request (0 approvals required) | Required reviews, required status checks, signed commits |
+| `dev` | No deletion, no force push, code scanning results | Pull request requirement, required status checks, signed commits |
+
+Until the remaining rules are switched on, CI passing is enforced by the
+merge gate (`./aixcl checks pr-ready <pr-number>`, mandatory before any
+merge), and commit signing is reported by `commit-signature-check.yml`.
+Required signatures and status checks are tracked in #2246; required
+reviews and CODEOWNERS approval are part of the at-scale model in #2241.
 
 ### Branch naming
 

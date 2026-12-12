@@ -1,10 +1,19 @@
+# `pre-commit install` installs both stages below (#2255); without this
+# line the push-time hooks are configured but never run.
+default_install_hook_types: [pre-commit, pre-push]
+# Hooks without their own `stages` run at commit time only; the push-time
+# hooks below set `stages: [pre-push]` explicitly. Hooks whose upstream
+# manifest declares its own stages are pinned to pre-commit here.
+default_stages: [pre-commit]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
         exclude: '\.md$'
+        stages: [pre-commit]
       - id: end-of-file-fixer
+        stages: [pre-commit]
       - id: mixed-line-ending
         args: ['--fix=lf']
       - id: check-yaml

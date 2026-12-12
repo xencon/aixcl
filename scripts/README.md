@@ -32,6 +32,7 @@ scripts/
 +-- security/         # Security checks
 +-- utils/            # Setup and utility scripts
 |   +-- init-volumes.sh
+|   +-- release-notes.sh
 |   +-- setup-gpg.sh
 |   +-- setup-hooks.sh
 |   +-- setup-podman-rootless.sh

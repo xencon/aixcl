@@ -220,9 +220,18 @@ Verify a release tag:
 git tag -v v1.1.80
 ```
 
-Tags up to and including v1.1.79 predate this and are unsigned. Published
-tags are never re-signed: a re-created tag would not replace the copy in
-existing clones, so signing starts with the next release.
+v1.1.80 is the first signed release tag; tags up to and including v1.1.79
+predate signing and stay unsigned.
+
+Published release tags are not moved, deleted or re-signed: git does not
+replace an existing tag on fetch, so clones that already have it keep the
+old copy. Fixes ship in a new version. The one documented exception is
+the operator-directed re-cut of v1.1.80 on 2026-12-12 (withdrawing
+v1.1.81); its upgrade notes tell existing clones to run
+`git fetch upstream --tags --force`. Release candidates (#2242) remove the
+need for such re-cuts: candidates are tested, then the final tag is created
+once and never moved. The policy and its enforcement are tracked in the
+enforcement model (#2241).
 
 ## Troubleshooting
 

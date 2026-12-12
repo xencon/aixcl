@@ -6,10 +6,18 @@ Local quality gates that run the same checks as CI before every `git commit`.
 
 ```bash
 pip install pre-commit
-pre-commit install
+./scripts/utils/setup-hooks.sh
 ```
 
-That's it. Hooks run automatically on `git commit` from that point forward.
+`setup-hooks.sh` runs `pre-commit install`, which installs both the
+commit-time and the push-time hooks (`default_install_hook_types` in
+`.pre-commit-config.yaml`). From then on hooks run automatically on
+`git commit` and `git push`. Check with `ls .git/hooks`: both `pre-commit`
+and `pre-push` must be present.
+
+If the `pre-commit` framework is not installed, `setup-hooks.sh` falls back
+to `scripts/hooks/pre-commit`, a standalone hook that runs only the elision
+guard and shellcheck. Install the framework for the full set below.
 
 ## What runs
 
@@ -31,6 +39,7 @@ Hooks run at two stages. Commit-time hooks run on every `git commit`; push-time 
 | `check-ai-elisions` | AI placeholder text standing in for real content |
 | `check-generated-files` | Generated files accidentally tracked in git |
 | `check-agents` | Skill frontmatter and AI report naming (only when those paths change) |
+| `check-client-names` | AI coding client product names in tracked files |
 
 ### Push-time hooks
 
@@ -67,5 +76,5 @@ pre-commit autoupdate
 ## Uninstall
 
 ```bash
-pre-commit uninstall
+pre-commit uninstall --hook-type pre-commit --hook-type pre-push
 ```
