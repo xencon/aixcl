@@ -63,7 +63,7 @@ AIXCL Platform Test Runner
 Usage: ./tests/run-tests.sh [OPTIONS]
 
 Options:
-    --category <category>   Run only tests from category (command|workflow|lib)
+    --category <category>   Run only tests from category (command|workflow|lib|apps)
     --test <test-file>      Run specific test file
     --dry-run                Show what would run without executing
     --quick                  Skip slow tests (model downloads)

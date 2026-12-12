@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Release process mechanics for AIXCL
 # Encodes the two-remote model permanently: branches push to origin (fork),
-# PRs and tags go to upstream (canonical). GPG commits and merge decisions
-# stay with the human operator -- each subcommand stops at those points and
-# prints the exact next command.
+# PRs and tags go to upstream (canonical). The signed changelog commit and
+# every merge happen outside these subcommands -- each one stops at those
+# points and prints the exact next command. Who may commit and merge is set
+# by policy (docs/developer/gpg-signed-commits.md, .claude/skills/release).
 #
 #   prep    verify preconditions, draft changelog, create issue + branch
-#   tag     tag the merged release on upstream main and verify publication
-#   finish  sync main back into dev, close issues, clean up branches
+#   tag     create the signed tag on upstream main and verify publication
+#   finish  sync main back into dev and the fork (branches and tags),
+#           close issues, clean up branches
 #   status  show where the current release cycle stands
 
 # Canonical repository (override for forks of the fork)
@@ -15,7 +17,7 @@ RELEASE_UPSTREAM_REPO="${AIXCL_UPSTREAM_REPO:-xencon/aixcl}"
 
 _release_usage() {
     echo "Usage: $0 release {prep|tag|finish|status}"
-    echo "  prep     Preconditions, changelog draft, release issue and branch (stops at GPG commit)"
+    echo "  prep     Preconditions, changelog draft, release issue and branch (stops before the signed commit)"
     echo "  tag      Tag merged release on upstream main, verify GitHub release published"
     echo "  finish   Sync main into dev, close issues, delete release branch, sync fork"
     echo "  status   Show current release cycle state"

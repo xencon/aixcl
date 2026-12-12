@@ -1,14 +1,17 @@
 # CONTEXT: scripts/hooks/
 
-Git hooks installed into `.git/hooks/` (see
-`docs/developer/pre-commit-setup.md`). These run on the developer's
-machine before a commit is created.
+Fallback git hook for machines without the `pre-commit` framework (see
+`docs/developer/pre-commit-setup.md`). The canonical hooks come from the
+framework (`.pre-commit-config.yaml`), installed by
+`scripts/utils/setup-hooks.sh`; this directory's hook is installed only
+when the framework is absent. Never install both: each writes
+`.git/hooks/pre-commit` and replaces the other.
 
 ## Contents
 
 | File | Purpose |
 |------|---------|
-| `pre-commit` | Runs shellcheck (`--severity=warning --exclude=SC1091`, mirroring CI) on staged shell scripts; skips gracefully when shellcheck is not installed |
+| `pre-commit` | Fallback only: elision guard (`check-ai-elisions.sh --staged`) and shellcheck (`--severity=warning --exclude=SC1091`, mirroring CI) on staged shell scripts; skips shellcheck gracefully when it is not installed. The framework config runs both of these plus the rest of the commit-time and push-time hooks |
 
 ## Key Facts
 

@@ -9,7 +9,7 @@ compatibility: Agent Skills open standard (any compatible client)
 disable-model-invocation: true
 metadata:
   category: workflow
-  version: "2.4"
+  version: "2.5"
 ---
 
 # Skill: release
@@ -18,8 +18,12 @@ metadata:
 
 Cut an AIXCL release. The mechanics live in `./aixcl release` -- this skill
 supplies the judgment steps around them (retrospective content, changelog
-editing, announcement) and the order in which everything runs. GPG commits
-and merge decisions always stay with the human operator.
+editing, announcement) and the order in which everything runs. Merge
+decisions belong to the human operator: the agent merges only when the
+operator delegates it, and only after `./aixcl checks pr-ready` passes. The
+agent may run GPG commits itself only after the signing-key cache check
+(see docs/developer/gpg-signed-commits.md, Agents and Automation);
+otherwise it hands the commit to the operator.
 
 **Discussion post templates and common mistakes:**
 [references/release-templates.md](references/release-templates.md)
@@ -74,7 +78,7 @@ tighten every bullet, confirm `Closes #N` references. Plain ASCII only. Then
 follow the printed commands: `git add CHANGELOG.md`, GPG commit, push, and
 create the PR to `main` with `./scripts/utils/create-pr.sh`.
 
-- [ ] CI is green on the release PR before the human merges
+- [ ] CI is green and `./aixcl checks pr-ready` passes on the release PR before it is merged
 
 ### Step 4 -- Tag
 
@@ -90,8 +94,10 @@ main, verifies the changelog entry landed, creates the tag GPG-signed
 (`git tag -s`) and verifies its signature, pushes it to upstream (where
 the release workflow fires), and waits for the GitHub release to publish.
 If the key is not cached in an agent session, hand
-`./aixcl release tag` to the operator. Tags up to v1.1.79 are unsigned;
-published tags are never re-signed.
+`./aixcl release tag` to the operator. v1.1.80 is the first signed tag.
+Published tags are never moved or re-signed; the single documented
+exception (the v1.1.80 re-cut) is described in
+docs/developer/gpg-signed-commits.md, Release Tags.
 
 ### Step 5 -- Announcement (judgment)
 
@@ -107,7 +113,7 @@ page and CHANGELOG. Include the agent identification block.
 ```
 
 First run creates the sync issue and main-to-dev PR, then stops. After the
-human merges the sync PR, run it again: it syncs both fork branches, pushes
+sync PR is merged (gate first), run it again: it syncs both fork branches, pushes
 any upstream tags the fork lacks (including the new release tag), deletes
 release branches, and closes any lingering release/sync issues.
 
