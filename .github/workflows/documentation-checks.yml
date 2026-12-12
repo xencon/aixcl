@@ -108,6 +108,23 @@ jobs:
         run: |
           yamllint -c .yamllint.yml .
 
+  check-prometheus-rules:
+    name: Validate Prometheus Alert Rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: promtool check rules
+        run: |
+          # Use the Prometheus image pinned in compose so the check tracks
+          # the version the stack actually runs (#2182).
+          image=$(grep -oE 'docker.io/prom/prometheus:[^[:space:]]+' services/docker-compose.yml | head -1)
+          test -n "$image"
+          docker run --rm -v "$PWD/prometheus:/rules:ro" --entrypoint promtool \
+            "$image" check rules /rules/alerts.yml
+
   validate-compose-files:
     name: Validate Docker Compose Files
     runs-on: ubuntu-latest
