@@ -103,8 +103,14 @@ groups:
           summary: "Deadlocks detected in database {{ $labels.datname }}"
           description: "PostgreSQL deadlocks detected for more than 5 minutes. Deadlock rate: {{ $value }} deadlocks/sec"
 
+      # webui is excluded: Open WebUI's SQLAlchemy pool rolls back every
+      # connection on return, so read-only requests count as rollbacks
+      # (idle baseline ~10%) and the metric cannot tell them from real ones.
       - alert: PostgreSQLHighRollbackRate
-        expr: (rate(pg_stat_database_xact_rollback[5m]) / (rate(pg_stat_database_xact_commit[5m]) + rate(pg_stat_database_xact_rollback[5m]))) * 100 > 10
+        expr: |
+          (rate(pg_stat_database_xact_rollback{datname!="webui"}[5m])
+          / (rate(pg_stat_database_xact_commit{datname!="webui"}[5m])
+          + rate(pg_stat_database_xact_rollback{datname!="webui"}[5m]))) * 100 > 10
         for: 5m
         labels:
           severity: warning
@@ -204,8 +210,10 @@ groups:
   - name: aixcl_prometheus
     interval: 30s
     rules:
+      # Evaluates only when a size retention limit is set; with time-only
+      # retention the limit is 0 and the ratio would be +Inf.
       - alert: PrometheusStorageHigh
-        expr: (prometheus_tsdb_storage_blocks_bytes / prometheus_tsdb_retention_limit_bytes) * 100 > 80
+        expr: (prometheus_tsdb_storage_blocks_bytes / (prometheus_tsdb_retention_limit_bytes > 0)) * 100 > 80
         for: 5m
         labels:
           severity: warning
