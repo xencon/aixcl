@@ -73,7 +73,7 @@ All 12 workflows:
 | bash-ci.yml | PR + push | check-env, CRLF, ASCII markdown, check-ai-elisions |
 | quick-tests.yml | PR to main/dev + push to dev (.sh, tests, workflow files) | Security tests, bash -n, ./aixcl help, library unit tests |
 | security.yml | PR + push | ShellCheck (warning+, no SC1091), dependency review, gitleaks, shell obfuscation patterns, Action SHA pins |
-| documentation-checks.yml | PR + push | check-paths.sh, check-agents.sh, check-client-names.sh, check-generated-files.sh, check-profiles.sh, promtool check rules (alerts.yml), yamllint, compose validate |
+| documentation-checks.yml | PR + push | check-paths.sh, check-agents.sh, check-client-names.sh, check-generated-files.sh, check-profiles.sh, promtool check rules and rule unit tests (alerts.yml, alerts.test.yml), yamllint, compose validate |
 | codeql.yml | PR + push | GitHub Actions workflow security (actions language only) |
 | integration-tests.yml | PR + push (main/dev) | Compose validation, engine and stack configuration tests |
 | core-containers.yml | PR touching services, service scripts or config (main/dev) + manual dispatch | Starts the bld profile through the real CLI with a throwaway GPG key; checks all services healthy, no container outside bld, Vault unsealed, PostgreSQL login, Ollama API (no model loaded), Loki answers a label query |
