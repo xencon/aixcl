@@ -2,7 +2,7 @@
 # Run: promtool test rules prometheus/alerts.test.yml
 # CI runs these with the Prometheus image pinned in services/docker-compose.yml.
 #
-# Each case guards a false positive fixed in #2176 and proves the rule still
+# Each case guards a false positive (fixed in #2176 or #2190) and proves the rule still
 # fires on a real problem.
 
 rule_files:
@@ -95,3 +95,43 @@ tests:
             exp_annotations:
               summary: "Low PostgreSQL cache hit ratio on webui"
               description: "PostgreSQL cache hit ratio is below 90% for more than 10 minutes. Current ratio: 80%"
+
+  # GPUHighMemoryUsage: Ollama fills VRAM when it loads a model; 95% with a
+  # model resident is expected and must not alert (#2190).
+  - interval: 1m
+    input_series:
+      - series: 'nvidia_smi_memory_used_bytes{instance="localhost:9445", job="nvidia-gpu", uuid="gpu-0"}'
+        values: '7600000000x15'
+      - series: 'nvidia_smi_memory_total_bytes{instance="localhost:9445", job="nvidia-gpu", uuid="gpu-0"}'
+        values: '8000000000x15'
+      - series: 'ollama_loaded_model_size_bytes{instance="http://localhost:11434/api/ps", job="ollama-models-loaded", model="gemma4:12b"}'
+        values: '9000000000x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: GPUHighMemoryUsage
+        exp_alerts: []
+
+  # GPUHighMemoryUsage: 95% with no model loaded means something else holds
+  # VRAM, so it fires. The same holds when the model metrics are missing.
+  - interval: 1m
+    input_series:
+      - series: 'nvidia_smi_memory_used_bytes{instance="localhost:9445", job="nvidia-gpu", uuid="gpu-0"}'
+        values: '7600000000x15'
+      - series: 'nvidia_smi_memory_total_bytes{instance="localhost:9445", job="nvidia-gpu", uuid="gpu-0"}'
+        values: '8000000000x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: GPUHighMemoryUsage
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: gpu
+              instance: localhost:9445
+              job: nvidia-gpu
+              uuid: gpu-0
+            exp_annotations:
+              summary: "High GPU memory usage with no model loaded on GPU gpu-0"
+              description: >-
+                GPU gpu-0 memory usage is above 90% for more than 5 minutes while
+                Ollama has no model loaded; another process may be holding VRAM.
+                Current usage: 95.0%
