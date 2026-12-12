@@ -125,6 +125,15 @@ jobs:
           docker run --rm -v "$PWD/prometheus:/rules:ro" --entrypoint promtool \
             "$image" check rules /rules/alerts.yml
 
+      - name: promtool test rules
+        run: |
+          # Rule unit tests: synthetic series, assert which alerts fire.
+          # Catches logic errors check rules cannot, such as #2176 (#2192).
+          image=$(grep -oE 'docker.io/prom/prometheus:[^[:space:]]+' services/docker-compose.yml | head -1)
+          test -n "$image"
+          docker run --rm -v "$PWD/prometheus:/rules:ro" --entrypoint promtool \
+            "$image" test rules /rules/alerts.test.yml
+
   validate-compose-files:
     name: Validate Docker Compose Files
     runs-on: ubuntu-latest

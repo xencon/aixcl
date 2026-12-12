@@ -1,0 +1,137 @@
+# Unit tests for prometheus/alerts.yml (#2192)
+# Run: promtool test rules prometheus/alerts.test.yml
+# CI runs these with the Prometheus image pinned in services/docker-compose.yml.
+#
+# Each case guards a false positive (fixed in #2176 or #2190) and proves the rule still
+# fires on a real problem.
+
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # PrometheusStorageHigh: time-only retention leaves the size limit at 0;
+  # the ratio used to be +Inf and fired permanently.
+  - interval: 1m
+    input_series:
+      - series: 'prometheus_tsdb_storage_blocks_bytes{instance="localhost:9090", job="prometheus"}'
+        values: '6000000x15'
+      - series: 'prometheus_tsdb_retention_limit_bytes{instance="localhost:9090", job="prometheus"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PrometheusStorageHigh
+        exp_alerts: []
+
+  # PrometheusStorageHigh: with a size limit set, 90% usage fires.
+  - interval: 1m
+    input_series:
+      - series: 'prometheus_tsdb_storage_blocks_bytes{instance="localhost:9090", job="prometheus"}'
+        values: '9000000x15'
+      - series: 'prometheus_tsdb_retention_limit_bytes{instance="localhost:9090", job="prometheus"}'
+        values: '10000000x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PrometheusStorageHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: monitoring
+              instance: localhost:9090
+              job: prometheus
+            exp_annotations:
+              summary: "Prometheus storage is filling up"
+              description: "Prometheus storage is above 80% of retention. Current usage: 90%. Consider increasing retention or adding storage."
+
+  # PostgreSQLHighRollbackRate: webui rolls back on every pooled connection
+  # return and is excluded; admin at the same 30% rate still fires.
+  - interval: 1m
+    input_series:
+      - series: 'pg_stat_database_xact_commit{datname="webui"}'
+        values: '0+70x20'
+      - series: 'pg_stat_database_xact_rollback{datname="webui"}'
+        values: '0+30x20'
+      - series: 'pg_stat_database_xact_commit{datname="admin"}'
+        values: '0+70x20'
+      - series: 'pg_stat_database_xact_rollback{datname="admin"}'
+        values: '0+30x20'
+      - series: 'pg_stat_database_xact_commit{datname="postgres"}'
+        values: '0+99x20'
+      - series: 'pg_stat_database_xact_rollback{datname="postgres"}'
+        values: '0+1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PostgreSQLHighRollbackRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: database
+              datname: admin
+            exp_annotations:
+              summary: "High rollback rate in database admin"
+              description: "PostgreSQL rollback rate is above 10% of transaction rate for more than 5 minutes. Rollback rate: 30%"
+
+  # PostgreSQLLowCacheHitRatio: an 80% ratio at idle traffic (1 block/s) is
+  # noise and must not fire; the same ratio at 100 blocks/s must.
+  - interval: 1m
+    input_series:
+      - series: 'pg_stat_database_blks_hit{datname="admin"}'
+        values: '0+48x30'
+      - series: 'pg_stat_database_blks_read{datname="admin"}'
+        values: '0+12x30'
+      - series: 'pg_stat_database_blks_hit{datname="webui"}'
+        values: '0+4800x30'
+      - series: 'pg_stat_database_blks_read{datname="webui"}'
+        values: '0+1200x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: PostgreSQLLowCacheHitRatio
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: database
+              datname: webui
+            exp_annotations:
+              summary: "Low PostgreSQL cache hit ratio on webui"
+              description: "PostgreSQL cache hit ratio is below 90% for more than 10 minutes. Current ratio: 80%"
+
+  # GPUHighMemoryUsage: Ollama fills VRAM when it loads a model; 95% with a
+  # model resident is expected and must not alert (#2190).
+  - interval: 1m
+    input_series:
+      - series: 'nvidia_smi_memory_used_bytes{instance="localhost:9445", job="nvidia-gpu", uuid="gpu-0"}'
+        values: '7600000000x15'
+      - series: 'nvidia_smi_memory_total_bytes{instance="localhost:9445", job="nvidia-gpu", uuid="gpu-0"}'
+        values: '8000000000x15'
+      - series: 'ollama_loaded_model_size_bytes{instance="http://localhost:11434/api/ps", job="ollama-models-loaded", model="gemma4:12b"}'
+        values: '9000000000x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: GPUHighMemoryUsage
+        exp_alerts: []
+
+  # GPUHighMemoryUsage: 95% with no model loaded means something else holds
+  # VRAM, so it fires. The same holds when the model metrics are missing.
+  - interval: 1m
+    input_series:
+      - series: 'nvidia_smi_memory_used_bytes{instance="localhost:9445", job="nvidia-gpu", uuid="gpu-0"}'
+        values: '7600000000x15'
+      - series: 'nvidia_smi_memory_total_bytes{instance="localhost:9445", job="nvidia-gpu", uuid="gpu-0"}'
+        values: '8000000000x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: GPUHighMemoryUsage
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: gpu
+              instance: localhost:9445
+              job: nvidia-gpu
+              uuid: gpu-0
+            exp_annotations:
+              summary: "High GPU memory usage with no model loaded on GPU gpu-0"
+              description: >-
+                GPU gpu-0 memory usage is above 90% for more than 5 minutes while
+                Ollama has no model loaded; another process may be holding VRAM.
+                Current usage: 95.0%

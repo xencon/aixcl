@@ -74,6 +74,11 @@ function cmd_vault() {
             echo "  ./aixcl vault passwords     # View bootstrap passwords"
             echo "  ./aixcl vault logs          # View last 50 log lines"
             echo ""
+            echo "Note: passwords and credentials decrypt the Vault root token with GPG."
+            echo "If gpg-agent has the decryption key cached (for example after a recent"
+            echo "stack start or vault command), they print without prompting. To require"
+            echo "the passphrase again, clear the cache: gpgconf --reload gpg-agent"
+            echo ""
             return 1
             ;;
     esac

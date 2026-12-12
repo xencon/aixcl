@@ -1,5 +1,9 @@
 # Prometheus Alert Rules for AIXCL Platform
-# These alerts are evaluated by Prometheus and can be displayed in Grafana
+#
+# Single source of metric alert rules (#2191). Prometheus evaluates them and
+# routes to Alertmanager; Grafana displays them through its Prometheus and
+# Alertmanager datasources. Do not duplicate them in Grafana provisioning.
+# Unit tests: prometheus/alerts.test.yml (promtool test rules, run in CI).
 
 groups:
   # System Resource Alerts
@@ -190,15 +194,25 @@ groups:
           summary: "High GPU temperature on GPU {{ $labels.gpu }}"
           description: "GPU {{ $labels.gpu }} temperature is above 85C for more than 5 minutes. Current temperature: {{ $value }}C"
 
+      # Ollama fills VRAM on purpose when it loads a model, so high usage with
+      # a model resident is expected, not actionable (#2190). Alert only when
+      # VRAM stays high with no model loaded: a leak or another process. If
+      # the Ollama model metrics are missing (json-exporter down), the unless
+      # clause matches nothing and the alert still fires.
       - alert: GPUHighMemoryUsage
-        expr: (nvidia_smi_memory_used_bytes / nvidia_smi_memory_total_bytes) * 100 > 90
+        expr: |
+          (nvidia_smi_memory_used_bytes / nvidia_smi_memory_total_bytes) * 100 > 90
+          unless on() (count(ollama_loaded_model_size_bytes) > 0)
         for: 5m
         labels:
           severity: warning
           component: gpu
         annotations:
-          summary: "High GPU memory usage on GPU {{ $labels.gpu }}"
-          description: "GPU {{ $labels.gpu }} memory usage is above 90% for more than 5 minutes. Current usage: {{ $value }}%"
+          summary: "High GPU memory usage with no model loaded on GPU {{ $labels.uuid }}"
+          description: >-
+            GPU {{ $labels.uuid }} memory usage is above 90% for more than
+            5 minutes while Ollama has no model loaded; another process may be
+            holding VRAM. Current usage: {{ $value | printf "%.1f" }}%
 
       - alert: GPUUnavailable
         expr: up{job="nvidia-gpu"} == 0
