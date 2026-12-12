@@ -23,7 +23,7 @@ assert_equals() {
 }
 
 if ! command -v git-cliff > /dev/null 2>&1; then
-    log_warning "git-cliff not installed -- skipping"
+    log_test_skip "git-cliff not installed"
     exit 0
 fi
 

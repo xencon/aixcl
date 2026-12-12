@@ -26,7 +26,7 @@ assert_equals() {
 }
 
 if ! command -v gpg > /dev/null 2>&1 || ! command -v gpg-connect-agent > /dev/null 2>&1; then
-    log_warning "gpg not installed -- skipping"
+    log_test_skip "gpg not installed"
     exit 0
 fi
 
