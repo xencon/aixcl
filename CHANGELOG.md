@@ -9,12 +9,13 @@ All notable changes to the AIXCL project will be documented in this file.
 
 ### Summary
 
-Release hygiene release: release tags are GPG-signed and verified, `release finish` keeps the fork's tags in step with upstream, the changelog draft includes `[OVERRIDE]` commits, and the standard contributor-fork setup is documented. v1.1.80 is the first signed release tag.
+Release hygiene release: release tags are GPG-signed and verified, `release finish` keeps the fork's tags in step with upstream, the changelog draft includes `[OVERRIDE]` commits, release notes carry every changelog section, docs and hooks match the code, and the standard contributor-fork setup is documented. v1.1.80 is the first signed release tag.
 
 ### Upgrade Notes
 
 - [x] **Signing key required for release tag**: `./aixcl release tag` needs `user.signingkey` configured. Without a terminal (an agent session), the key must already be cached in gpg-agent; otherwise the command stops before any side effect and should be run from a terminal. Verify a release with `git tag -v v1.1.80`. Tags up to and including v1.1.79 are unsigned.
 - [x] **Forks**: configure a fork as described in `DEVELOPMENT.md` under "Fork Workflow": Issues, Wiki and Actions off; branches and tags mirror upstream; no GitHub Releases on the fork. Sync `dev` with `git fetch upstream` and `git merge --ff-only upstream/dev`, not `git pull origin dev`.
+- [x] **Git hooks**: run `./scripts/utils/setup-hooks.sh` once to install the push-time hooks (link check, security tests, library tests). They were configured but never installed. `setup-hooks.sh` and `pre-commit install` no longer overwrite each other.
 - [x] **Re-cut release**: v1.1.80 was re-cut to fold in the briefly published v1.1.81 and the changelog-draft fix. v1.1.81 was withdrawn. If you fetched either tag earlier, refresh with `git fetch upstream --tags --force` and delete any local v1.1.81 tag.
 
 ### Security
@@ -28,10 +29,12 @@ Release hygiene release: release tags are GPG-signed and verified, `release fini
 ### Fixed
 
 - [x] **Changelog draft includes OVERRIDE commits (closes #2235)**: `release prep` drafts the changelog with git-cliff, which skipped commits titled `[OVERRIDE] type: ...` as unparseable, so the draft for an override-only release came out empty. A preprocessor in `cliff.toml` now strips the prefix, and the commit lands in its conventional group. Covered by the library test `test-17-changelog-draft-override`.
+- [x] **Release notes carry every changelog section (closes #2255)**: the release workflow copied only Summary, Added, Changed, Fixed and Removed into GitHub release notes, silently dropping Upgrade Notes, Security and Documentation (Upgrade Notes were missing from v1.1.72 to v1.1.80). The transform now lives in `scripts/utils/release-notes.sh` with the library test `test-18-release-notes`, and the release template moves to v3.1.
 - [x] **Failed tag push no longer ignored (PR #2228)**: `release tag` used to ignore a failed `git push` of the tag and wait 300 seconds for a release that could not appear. It now stops with the retry command.
 
 ### Documentation
 
+- [x] **Docs, skills and hooks aligned with the code (closes #2255)**: the signing docs and release skill state the tag rule with the documented v1.1.80 re-cut exception and the current commit and merge policy; the retrospective template is single-agent; `DEVELOPMENT.md` describes the branch protection actually enforced; the pre-commit setup documents one hook system; `tests/README.md` lists every suite and the shared-stack order; `docs/README.md` lists the service contracts.
 - [x] **Standard fork setup (closes #2220)**: the `DEVELOPMENT.md` Fork Workflow section covers remote setup, the fork repository settings with the reason for each, the tags-and-releases rule, and why this repository routes work through a fork. `dev` sync commands in `DEVELOPMENT.md` and `docs/developer/development-workflow.md` use `upstream` with a fast-forward-only merge. Their release steps point to `./aixcl release` in place of the old hand-made `dev` to `main` PR.
 
 ## [v1.1.79] - 2026-12-12
