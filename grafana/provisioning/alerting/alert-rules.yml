@@ -169,7 +169,11 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: rate(pg_stat_database_blks_hit[5m]) / (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) < 0.90
+              # Requires >10 block accesses/s: at idle traffic a single disk read
+              # swings the ratio below 90% (observed 0.89 on admin at ~1 block/s).
+              expr: |
+                (rate(pg_stat_database_blks_hit[5m]) / (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) < 0.90)
+                and (rate(pg_stat_database_blks_hit[5m]) + rate(pg_stat_database_blks_read[5m])) > 10
               intervalMs: 1000
               maxDataPoints: 43200
         noDataState: OK
@@ -209,7 +213,12 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (rate(pg_stat_database_xact_rollback[5m]) / (rate(pg_stat_database_xact_commit[5m]) + rate(pg_stat_database_xact_rollback[5m]))) * 100 > 10
+              # webui excluded: Open WebUI's SQLAlchemy pool rolls back every
+              # connection on return (see prometheus/alerts.yml, #2176).
+              expr: |
+                (rate(pg_stat_database_xact_rollback{datname!="webui"}[5m])
+                / (rate(pg_stat_database_xact_commit{datname!="webui"}[5m])
+                + rate(pg_stat_database_xact_rollback{datname!="webui"}[5m]))) * 100 > 10
               intervalMs: 1000
               maxDataPoints: 43200
         noDataState: OK
