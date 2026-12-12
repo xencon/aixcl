@@ -5,6 +5,34 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
+## [v1.1.77] - 2026-12-12
+
+### Summary
+
+Observability repair release: Loki queries work again after hanging since v1.1.75, false-positive alerts on a healthy stack are gone from both Prometheus and Grafana, new checks catch both classes of bug, and seven stack images are bumped.
+
+### Upgrade Notes
+
+- [x] **WSL GPU XID counters**: nvidia_gpu_exporter 2.x reports XID events as not supported on WSL, so the new XID counters stay empty there. Harmless; GPU memory and utilization metrics are unaffected.
+- [x] **Grafana and Prometheus alert rules are separate**: Grafana evaluates its own rules from `grafana/provisioning/alerting/alert-rules.yml`, and the System Overview "Firing Alerts" panel shows those. Local rule changes must be made in both files.
+
+### Added
+
+- [x] **Loki query regression check (closes #2182)**: command test test-03 and the Core Containers CI job now run a real Loki label query, which must answer within 5 and 10 seconds respectively. `/ready` stayed green throughout #2178. Verified live: the check fails on the pre-fix config and passes on the fix.
+- [x] **Alert rule validation in CI (closes #2182)**: a new Documentation Checks job runs `promtool check rules` on `prometheus/alerts.yml` with the Prometheus image pinned in compose.
+
+### Changed
+
+- [x] **Stack image bumps (closes #2180)**: ollama 0.40.22, prometheus v3.17.0, grafana 13.4.0, nvidia_gpu_exporter 2.2.0 and pgadmin4 9.20.0. Earlier in the cycle Dependabot bumped blackbox-exporter to v0.30.0 (#2170), ollama to 0.40.21 (#2171), open-webui to v0.14.0 (#2172) and nvidia_gpu_exporter to 2.1.0 (#2173). Verified on a live sys stack: all services healthy, command suite 12/12, inference on two models.
+- [x] **Cache-checked agent commits (closes #2174)**: in a supervised interactive session an agent may run a signed `git commit` itself, but only after confirming the signing key is cached in gpg-agent, and under `timeout 30`; otherwise it hands the command to the operator. Unattended automation still never signs with a human key. See `docs/developer/gpg-signed-commits.md`.
+
+### Fixed
+
+- [x] **Loki queries hung since v1.1.75 (closes #2178)**: after Loki's gRPC was bound to localhost, the query frontend still advertised an auto-detected interface address that the querier could not reach, so every query timed out and Grafana's log alert rules fired on evaluation errors. `frontend.address` is now pinned to `127.0.0.1`.
+- [x] **False-positive alerts on a healthy stack (closes #2176)**: `PrometheusStorageHigh` divided by a zero size-retention limit and fired permanently after about two hours; it now evaluates only when a size limit is set. The rollback-rate rule excludes the `webui` database, whose connection pool rolls back on every return. The cache-hit rule needs more than 10 block accesses per second, so single reads at idle no longer trip it. Fixed in both Prometheus and Grafana rule sets.
+- [x] **Leftover containers after a WSL shutdown (closes #2161)**: stop and start now remove exited AIXCL containers and Podman storage orphans, in passes that respect compose dependencies.
+- [x] **Close Linked Issues startup failure (closes #2160)**: GitHub now blocks `pull_request_target` on public repositories by default; the workflow runs on push to dev and looks up the merged pull request instead.
+
 ## [v1.1.76] - 2026-12-08
 
 ### Summary
