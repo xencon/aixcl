@@ -159,8 +159,12 @@ Check status:
 
 ### Step 6: Test Inference (Hello World)
 
+With the sys profile, the first `stack start` pulls the default model,
+`qwen3.5:4b` (set by `DEFAULT_MODEL` in `config/profiles/sys.env`). With bld,
+or to add it by hand:
+
 ```bash
-./aixcl models add qwen2.5-coder:0.5b
+./aixcl models add qwen3.5:4b
 ```
 
 Test via API:
@@ -168,7 +172,7 @@ Test via API:
 ```bash
 curl http://localhost:11434/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model": "qwen2.5-coder:0.5b", "messages": [{"role": "user", "content": "Hello, are you working?"}]}'
+  -d '{"model": "qwen3.5:4b", "messages": [{"role": "user", "content": "Hello, are you working?"}]}'
 ```
 
 ## Access Points
@@ -334,7 +338,7 @@ See [docs/user/apps.md](docs/user/apps.md) for the complete app guide.
 
 ---
 
-1. **Add more models**: `./aixcl models add qwen2.5-coder:1.5b`
+1. **Add more models**: `./aixcl models add <model>` (use official Ollama library names)
 2. **Customize**: Edit `.env` for your environment
 3. **Learn**: See [docs/](docs/) for detailed guides
 4. **Contribute**: Read [CONTRIBUTING.md](CONTRIBUTING.md)
