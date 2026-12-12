@@ -9,7 +9,7 @@ compatibility: Agent Skills open standard (any compatible client)
 disable-model-invocation: true
 metadata:
   category: workflow
-  version: "2.2"
+  version: "2.3"
 ---
 
 # Skill: release
@@ -102,7 +102,8 @@ page and CHANGELOG. Include the agent identification block.
 ```
 
 First run creates the sync issue and main-to-dev PR, then stops. After the
-human merges the sync PR, run it again: it syncs both fork branches, deletes
+human merges the sync PR, run it again: it syncs both fork branches, pushes
+any upstream tags the fork lacks (including the new release tag), deletes
 release branches, and closes any lingering release/sync issues.
 
 ## Verification

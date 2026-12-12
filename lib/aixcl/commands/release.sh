@@ -185,6 +185,40 @@ _release_tag() {
     return 1
 }
 
+# Push every upstream tag the fork lacks (#2218): the release just tagged and
+# any older gaps. Only tags that exist on upstream are pushed, never tags that
+# exist only locally. A failed push warns and returns 0 so finish carries on.
+_release_push_tags_to_fork() {
+    local upstream="${1:-upstream}"
+    local fork="${2:-origin}"
+    local upstream_tags fork_tags missing count
+    if ! upstream_tags=$(git ls-remote --tags --refs "$upstream" 2>/dev/null); then
+        echo "[ ] Could not list $upstream tags -- fork tags not checked"
+        return 0
+    fi
+    if ! fork_tags=$(git ls-remote --tags --refs "$fork" 2>/dev/null); then
+        echo "[ ] Could not list $fork tags -- run: git push $fork --tags"
+        return 0
+    fi
+    missing=$(comm -23 \
+        <(printf '%s\n' "$upstream_tags" | awk 'NF {print $2}' | sort) \
+        <(printf '%s\n' "$fork_tags" | awk 'NF {print $2}' | sort))
+    if [ -z "$missing" ]; then
+        echo "[x] Fork tags match upstream"
+        return 0
+    fi
+    git fetch --tags "$upstream" > /dev/null 2>&1 || true
+    count=$(printf '%s\n' "$missing" | wc -l | tr -d ' ')
+    # Word splitting is intended: one refspec per missing tag
+    # shellcheck disable=SC2086
+    if git push "$fork" $missing > /dev/null 2>&1; then
+        echo "[x] Pushed $count missing tag(s) to the fork"
+    else
+        echo "[ ] Could not push $count tag(s) to the fork -- run: git push $fork --tags"
+    fi
+    return 0
+}
+
 _release_finish() {
     _release_require_gh || return 1
 
@@ -230,6 +264,7 @@ _release_finish() {
     git checkout main > /dev/null 2>&1
     git pull upstream main --ff-only > /dev/null 2>&1 && git push origin main > /dev/null 2>&1
     echo "[x] Fork dev and main synced with upstream"
+    _release_push_tags_to_fork upstream origin
 
     # Delete merged release branches (local and fork)
     local branch
