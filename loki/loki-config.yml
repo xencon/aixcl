@@ -21,6 +21,12 @@ common:
     kvstore:
       store: inmemory
 
+# Frontend address advertised to the querier. Must match the gRPC listen
+# address above; otherwise Loki auto-detects a non-loopback interface the
+# querier cannot reach and every query hangs (#2178).
+frontend:
+  address: 127.0.0.1
+
 # Query configuration
 query_range:
   results_cache:
