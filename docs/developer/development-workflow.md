@@ -11,6 +11,11 @@ We follow an **Issue-First Development** workflow:
 4. Push changes and create a Pull Request that references the issue
 5. Review and merge
 
+Work is pushed to a fork (`origin`) and PRs target the canonical
+repository (`upstream`, xencon/aixcl). Remote setup, the expected fork
+settings, and how branches and tags stay in sync are in
+[DEVELOPMENT.md](../../DEVELOPMENT.md) under "Fork Workflow".
+
 ## Step-by-Step Workflow
 
 ### 1. Create an Issue First
@@ -46,8 +51,9 @@ creation time, and use `--body-file` rather than inline `--body`.
 Create a branch from `dev` with a descriptive name:
 
 ```bash
+git fetch upstream
 git checkout dev
-git pull origin dev
+git merge --ff-only upstream/dev
 git checkout -b issue-<number>/<short-description>
 ```
 
@@ -143,35 +149,14 @@ Fixes #217
 - Address feedback
 - Once approved and status checks are passing, merge via GitHub UI or CLI
 
-### Promotion Workflow (Dev to Main)
+### Releasing to Main
 
-When releasing changes from `dev` to `main`:
-
-1. **Ensure all CI checks pass on `dev`:**
-   ```bash
-   git checkout dev
-   git pull origin dev
-   ```
-
-2. **Create a release issue (optional but recommended):**
-   ```bash
-   cat > /tmp/release-issue.md << 'EOF'
-   ## Release X.Y.Z
-   
-   ## Deliverables
-   - [ ] Changelog updated
-   - [ ] All tests passing on dev
-   - [ ] Documentation updated
-   EOF
-   gh issue create --title "Release X.Y.Z" --body-file /tmp/release-issue.md --label "component:infrastructure,Maintenance" --assignee <your-github-username>
-   ```
-
-3. **Create promotion PR:**
-   ```bash
-   gh pr create --title "Release X.Y.Z (#<release-issue>)" --body "Fixes #<release-issue>" --base main --head dev --assignee <your-github-username> --label "component:infrastructure"
-   ```
-
-4. **Merge after final review and status checks**
+Releases go through `./aixcl release` (`prep`, `tag`, `finish`), never a
+hand-made `dev` to `main` PR. `prep` creates the release issue, branch and
+changelog draft. The release PR goes from that branch to `main`. `finish`
+syncs `main` back into `dev`, then brings the fork's branches and tags up
+to date. The full procedure is in `.claude/skills/release/SKILL.md`, and
+the branch rules are in [DEVELOPMENT.md](../../DEVELOPMENT.md).
 
 ## Changelog Policy
 
