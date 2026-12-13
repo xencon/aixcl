@@ -5,17 +5,18 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
-## [v1.1.80] - 2026-12-12
+## [v1.1.80] - 2026-12-13
 
 ### Summary
 
-Release hygiene release: release tags are GPG-signed and verified, `release finish` keeps the fork's tags in step with upstream, the changelog draft includes `[OVERRIDE]` commits, release notes carry every changelog section, docs and hooks match the code, and the standard contributor-fork setup is documented. Every release tag from v1.1.80 on is signed.
+Release hygiene release: release tags are GPG-signed and verified, `release finish` keeps the fork's tags in step with upstream, the changelog draft includes `[OVERRIDE]` commits, release notes carry every changelog section, docs and hooks match the code, the standard contributor-fork setup is documented, every release page is generated from this changelog, and no model is installed by default. Every release tag from v1.1.80 on is signed.
 
 ### Upgrade Notes
 
 - [x] **Signing key required for release tag**: `./aixcl release tag` needs `user.signingkey` configured. Without a terminal (an agent session), the key must already be cached in gpg-agent; otherwise the command stops before any side effect and should be run from a terminal. Verify a release with `git tag -v v1.1.80`.
 - [x] **Forks**: configure a fork as described in `DEVELOPMENT.md` under "Fork Workflow": Issues, Wiki and Actions off; branches and tags mirror upstream; no GitHub Releases on the fork. Sync `dev` with `git fetch upstream` and `git merge --ff-only upstream/dev`, not `git pull origin dev`.
 - [x] **Git hooks**: run `./scripts/utils/setup-hooks.sh` once. It installs the commit-time hooks and the push-time hooks (link check, security tests, library tests).
+- [x] **No model installed by default**: `./aixcl stack start --profile sys` no longer downloads a model. Install one yourself with `./aixcl models add <model>`; the README recommends `qwen3.5:4b`, the model the maintainer tested.
 
 ### Security
 
@@ -31,10 +32,15 @@ Release hygiene release: release tags are GPG-signed and verified, `release fini
 - [x] **Release notes carry every changelog section (closes #2255)**: the release workflow copied only Summary, Added, Changed, Fixed and Removed into GitHub release notes, silently dropping Upgrade Notes, Security and Documentation. The transform now lives in `scripts/utils/release-notes.sh` with the library test `test-18-release-notes`, and the release template moves to v3.1.
 - [x] **Failed tag push no longer ignored (PR #2228)**: `release tag` used to ignore a failed `git push` of the tag and wait 300 seconds for a release that could not appear. It now stops with the retry command.
 
+### Removed
+
+- [x] **Automatic default model download (PR #2266)**: no profile sets `DEFAULT_MODEL` and `stack start` never pulls a model; a model arrives only through `./aixcl models add`. The library test `test-14-no-model-download` fails if a profile names a model or start pulls one.
+
 ### Documentation
 
 - [x] **Docs, skills and hooks aligned with the code (closes #2255)**: the signing docs and release skill state that published release tags are never moved, and the current commit and merge policy; the retrospective template is single-agent; `DEVELOPMENT.md` describes the branch protection actually enforced; the pre-commit setup documents one hook system; `tests/README.md` lists every suite and the shared-stack order; `docs/README.md` lists the service contracts.
 - [x] **Standard fork setup (closes #2220)**: the `DEVELOPMENT.md` Fork Workflow section covers remote setup, the fork repository settings with the reason for each, the tags-and-releases rule, and why this repository routes work through a fork. `dev` sync commands in `DEVELOPMENT.md` and `docs/developer/development-workflow.md` use `upstream` with a fast-forward-only merge. Their release steps point to `./aixcl release` in place of the old hand-made `dev` to `main` PR.
+- [x] **Changelog is the complete source for every release page (closes #2264)**: one entry per tag, and every GitHub release page is generated from its entry by `scripts/utils/release-notes.sh` (release template v3.2). Covered by the library test `test-18-release-notes`.
 
 ## [v1.1.79] - 2026-12-12
 
