@@ -331,6 +331,21 @@ aixcl_remove_stale_containers() {
     return 1
 }
 
+# Remove containers of retired services (RETIRED_SERVICES in common.sh),
+# running or not, so an upgrade leaves none behind. Prints each removal.
+aixcl_remove_retired_containers() {
+    local bin="${DOCKER_BIN:-docker}"
+    local name existing
+    existing=$("$bin" ps -a --format '{{.Names}}' 2>/dev/null || true)
+    for name in "${RETIRED_SERVICES[@]}"; do
+        if grep -qxF "$name" <<< "$existing"; then
+            "$bin" rm -f "$name" > /dev/null 2>&1 || true
+            echo "   Removed retired container ${name}"
+        fi
+    done
+    return 0
+}
+
 # Check if a container is running (handles both exact name and hash-prefixed names)
 is_container_running() {
     local container_name="$1"

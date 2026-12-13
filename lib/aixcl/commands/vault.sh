@@ -59,7 +59,7 @@ function cmd_vault() {
             echo "  status       Check Vault health and initialization state"
             echo "  credentials  View generated dynamic credentials"
             echo "  passwords    View static bootstrap passwords (from Vault KV)"
-            echo "  rotate       Manually trigger credential rotation (restarts agents for TTL refresh)
+            echo "  rotate       Revoke outstanding dynamic credentials (new ones are issued on request)
   rekey        Rotate unseal keys -- generates new shares and re-encrypts to .security/"
             echo "  logs [n]     View Vault container logs (default: 50 lines)"
             echo ""
@@ -170,32 +170,17 @@ function cmd_vault_rotate() {
         echo "Use --profile bld or --profile sys to enable Vault."
         return 1
     fi
-    echo "Triggering manual credential rotation..."
-
-    # Check if Vault is accessible (via HTTP API, not vault CLI)
-    local vault_addr="${VAULT_ADDR:-http://127.0.0.1:8200}"
-    if ! curl -sf "${vault_addr}/v1/sys/health" >/dev/null 2>&1; then
-        echo "Error: Vault is not running or not accessible"
-        echo "Run: ./aixcl vault init"
+    # Revoke outstanding dynamic database credentials (issued by
+    # `vault credentials`); the next request gets a fresh set.
+    local vault_commands="${SCRIPT_DIR}/scripts/vault/vault-commands.sh"
+    if [ -f "$vault_commands" ]; then
+        # shellcheck source=/dev/null
+        source "$vault_commands"
+        vault_rotate
+    else
+        echo "Error: vault-commands.sh not found"
         return 1
     fi
-
-    # Restart vault agents to trigger immediate rotation
-    local agents
-    agents=$(${DOCKER_BIN:-docker} ps --format "{{.Names}}" | grep "vault-agent" || true)
-
-    if [ -n "$agents" ]; then
-        echo "Restarting Vault agents for immediate rotation..."
-        while IFS= read -r agent; do
-            echo "  Restarting $agent..."
-            ${DOCKER_BIN:-docker} restart "$agent" >/dev/null 2>&1 || true
-        done <<< "$agents"
-        echo "Agents restarted. Credentials will be updated within 30 seconds."
-    else
-        echo "No Vault agents running. They will pick up new credentials on next TTL refresh."
-    fi
-
-    return 0
 }
 
 function cmd_vault_logs() {

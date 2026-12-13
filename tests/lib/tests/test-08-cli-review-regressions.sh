@@ -149,8 +149,8 @@ check "unterminated block leaves the rest of .bashrc intact" \
 # Finding 17: a profile starts only its own services. Every compose
 # depends_on target of a profile service must itself be in the profile
 # (bld lacked vault-agent-grafana-bootstrap, which compose then started
-# behind the profile's back), and the directly-run Vault sidecars follow
-# the profile (bld must not get vault-agent-openwebui)
+# behind the profile's back). Retired services belong to no profile and
+# are not current services
 # ---------------------------------------------------------------------------
 for _p in bld sys; do
     _missing="$(get_profile_services_for_profile "$_p" | python3 -c '
@@ -167,9 +167,21 @@ print(" ".join(sorted(missing)))
     check "${_p}: every compose dependency is in the profile (missing: ${_missing:-none})" \
         [ -z "$_missing" ]
 done
-check "bld sidecars are vault-agent-postgres only" \
-    [ "$(_get_vault_sidecar_agents bld | tr '\n' ' ')" = "vault-agent-postgres " ]
-check "sys sidecars include vault-agent-openwebui" \
-    grep -qx vault-agent-openwebui < <(_get_vault_sidecar_agents sys)
+_not_in_list() {
+    # _not_in_list <name> <word...>: succeed if no word equals name
+    local name="$1" w
+    shift
+    for w in "$@"; do [ "$w" = "$name" ] && return 1; done
+    return 0
+}
+# shellcheck disable=SC2046  # profile service lists are deliberately word-split
+for _r in "${RETIRED_SERVICES[@]}"; do
+    check "retired ${_r} is in no profile" \
+        _not_in_list "$_r" $(get_profile_services_for_profile bld) $(get_profile_services_for_profile sys)
+    check "retired ${_r} is not a current service" \
+        _not_in_list "$_r" "${ALL_SERVICES[@]}"
+    check "retired ${_r} is not in the compose file" \
+        _not_in_list "$_r" $(grep -oE '^  [a-z0-9-]+:' "${_REPO_DIR}/services/docker-compose.yml" | tr -d ' :')
+done
 
 log_test_pass "CLI review regressions covered"

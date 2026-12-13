@@ -616,6 +616,7 @@ function start() {
     # Containers left exited by a host shutdown (e.g. WSL) keep their names
     # and make the container runs below fail with "name already in use".
     # Remove them now, and stop with a clear message if that fails (#2161).
+    aixcl_remove_retired_containers
     if ! aixcl_remove_stale_containers; then
         echo "[ ] Error: leftover AIXCL containers could not be removed (see above)."
         exit 1
@@ -680,8 +681,6 @@ function start() {
     # Other vault-dependent services must also be deferred until after Vault
     # is initialized and the root token is available.
     local VAULT_DEPENDENT_SERVICES=(
-        vault-agent-postgres
-        vault-agent-openwebui
         postgres
         open-webui
         pgadmin
@@ -867,46 +866,6 @@ function start() {
                     else
                         echo "[ ] Error: failed to start ${_agent} (see the error above)"
                         exit 1
-                    fi
-                done
-
-                # Start the long-running sidecar agents the same way. Their
-                # compose definitions remain in services/docker-compose.yml
-                # (used by `stack stop` and status), but starting them through
-                # compose would require VAULT_TOKEN in the compose model --
-                # exactly the hash instability that recreates running services
-                # (see #1788). Flags mirror the compose definitions.
-                echo "Starting Vault sidecar agents..."
-                # Only the sidecars in the active profile: bld has no Open
-                # WebUI, so it must not get vault-agent-openwebui (#2126).
-                local _sidecar _profile_sidecars=()
-                readarray -t _profile_sidecars < <(_get_vault_sidecar_agents "$profile")
-                for _sidecar in "${_profile_sidecars[@]}"; do
-                    local _sc_script _sc_args
-                    case "$_sidecar" in
-                        vault-agent-postgres)
-                            _sc_script="vault-agent.sh"
-                            _sc_args="postgres"
-                            ;;
-                        vault-agent-openwebui)
-                            _sc_script="vault-agent-openwebui.sh"
-                            _sc_args=""
-                            ;;
-                    esac
-                    "$_bin" rm -f "$_sidecar" >/dev/null 2>&1 || true
-                    # shellcheck disable=SC2086  # _sc_args is deliberately word-split
-                    if "$_bin" run -d --name "$_sidecar" --restart unless-stopped \
-                        --network host \
-                        --cap-drop ALL --cap-add SETUID --cap-add SETGID \
-                        --tmpfs /vault/file:noexec,nosuid,size=1m \
-                        --tmpfs /vault/logs:noexec,nosuid,size=1m \
-                        --env VAULT_ADDR=http://127.0.0.1:8200 \
-                        --env VAULT_TOKEN \
-                        -v "${SCRIPT_DIR}/scripts/vault/${_sc_script}:/usr/local/bin/${_sc_script}:ro" \
-                        "$_vault_image" "/usr/local/bin/${_sc_script}" ${_sc_args} > /dev/null; then
-                        echo "  Started ${_sidecar}"
-                    else
-                        echo "  Warning: failed to start ${_sidecar}"
                     fi
                 done
 
@@ -1165,6 +1124,8 @@ function stop() {
     # Set up compose command with GPU detection
     set_compose_cmd
 
+    aixcl_remove_retired_containers
+
     # Only containers whose names exactly match an AIXCL service count --
     # a substring match treated unrelated containers ("my-postgres") as
     # part of the stack (#2126)
@@ -1209,8 +1170,7 @@ function stop() {
     # Stop ONLY AIXCL containers. This previously ran "ps -q | xargs stop",
     # which stopped every running container on the host (#2126).
     aixcl_running_containers | xargs -r "${DOCKER_BIN:-docker}" stop
-    # The Vault agents are direct container runs, so compose down does not
-    # remove them; leave no stopped AIXCL container behind (#2161)
+    # Leave no stopped AIXCL container behind (#2161)
     aixcl_remove_stale_containers || true
 
     # Clean up pgAdmin configuration file for security
@@ -1899,9 +1859,7 @@ function status() {
     ALERTMANAGER_STATUS=$(curl --connect-timeout 2 -s -o /dev/null -w "%{http_code}" http://127.0.0.1:9093/-/healthy 2>/dev/null || true)
     check_operational_service "Alertmanager" "alertmanager" "alertmanager" "status_var" "ALERTMANAGER_STATUS"
 
-    # Vault Agents (sidecars -- no HTTP endpoints, check container running only)
-    check_operational_service "Vault Agent (PostgreSQL)" "vault-agent-postgres" "vault-agent-postgres" "" ""
-    check_operational_service "Vault Agent (Open WebUI)" "vault-agent-openwebui" "vault-agent-openwebui" "" ""
+    # Vault bootstrap agents (no HTTP endpoints)
     # Bootstrap agents are one-shot: they exit 0 on success. "one-shot" treats exit 0 as healthy.
     # Derive the list from compose/profile so status checks stay in sync with the active profile.
     local _status_bootstrap_agents=()

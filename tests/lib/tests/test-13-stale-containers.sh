@@ -54,6 +54,11 @@ case "$1" in
         if [ "$2" = "--storage" ]; then f=storage; else f=exited; fi
         grep -vxF "$name" "$s/$f" > "$s/tmp" || true
         mv "$s/tmp" "$s/$f"
+        # rm -f also removes a running container
+        if [ "$2" = "-f" ]; then
+            grep -vxF "$name" "$s/running" > "$s/tmp" || true
+            mv "$s/tmp" "$s/running"
+        fi
         ;;
 esac
 EOF
@@ -100,8 +105,8 @@ grep -q "Removed leftover container vault-agent-grafana-bootstrap" "${_tmp_dir}/
 # alphabetical removal hits postgres before postgres-exporter and vault
 # before its agents; passes must still remove everything
 printf '%s\n' postgres-exporter:postgres postgres:vault-agent-postgres-bootstrap \
-    vault-agent-postgres-bootstrap:vault vault-agent-postgres:vault > "${STUB_DIR}/deps"
-set_state "" "postgres postgres-exporter vault vault-agent-postgres vault-agent-postgres-bootstrap" "" ""
+    vault-agent-postgres-bootstrap:vault vault-agent-grafana-bootstrap:vault > "${STUB_DIR}/deps"
+set_state "" "postgres postgres-exporter vault vault-agent-grafana-bootstrap vault-agent-postgres-bootstrap" "" ""
 rc=0
 aixcl_remove_stale_containers > "${_tmp_dir}/out" 2>&1 || rc=$?
 expect_eq "Dependent containers: all removed in passes" "0:" "${rc}:$(cat "${STUB_DIR}/exited")"
@@ -149,6 +154,17 @@ grep -q "could not remove leftover container vault" "${_tmp_dir}/out" \
     && log_success "Failed removal names the container" \
     || { log_error "Failed removal not named"; exit 1; }
 expect_eq "Other stale containers still removed" "vault" "$(cat "${STUB_DIR}/exited")"
+
+# Retired services (RETIRED_SERVICES): removed whether running or exited,
+# so an upgrade leaves no orphan; current services are never touched
+: > "${STUB_DIR}/deps"
+set_state "ollama vault vault-agent-postgres" "vault-agent-openwebui" "" ""
+out=$(aixcl_remove_retired_containers)
+expect_eq "Retired containers removed, running and exited" \
+    "ollama vault|" "$(tr '\n' ' ' < "${STUB_DIR}/running" | sed 's/ $//')|$(cat "${STUB_DIR}/exited")"
+expect_eq "Each retired removal is reported" "2" "$(grep -c 'Removed retired container' <<< "$out")"
+set_state "ollama vault" "" "" ""
+expect_eq "No retired containers: no output" "" "$(aixcl_remove_retired_containers)"
 
 # Nothing stale: no output, success
 set_state "ollama" "" "" ""

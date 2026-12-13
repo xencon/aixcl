@@ -8,8 +8,6 @@ and the shared vault-commands library sourced by CLI commands.
 | File | Purpose | Execution context |
 |------|---------|-----------------|
 | `vault-commands.sh` | Shared Vault command library. Sourced by `lib/aixcl/commands/vault*.sh`. Provides `vault_status`, `vault_credentials`, `vault_rotate`, etc. | Host (sourced) |
-| `vault-agent.sh` | Vault Agent wrapper for postgres credential fetching. | Host |
-| `vault-agent-openwebui.sh` | Vault Agent wrapper for OpenWebUI credential fetching. | Host |
 | `bootstrap-password-postgres.sh` | One-shot bootstrap: writes postgres password to Vault KV. | Container (vault-agent-postgres-bootstrap) |
 | `bootstrap-password-grafana.sh` | One-shot bootstrap: writes Grafana password to Vault KV. | Container (vault-agent-grafana-bootstrap) |
 | `bootstrap-password-openwebui.sh` | One-shot bootstrap: writes OpenWebUI password to Vault KV. | Container (vault-agent-openwebui-bootstrap) |

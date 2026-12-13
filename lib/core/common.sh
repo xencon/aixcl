@@ -76,12 +76,19 @@ ALL_SERVICES=(
     "json-exporter"
     "loki"
     "vault"
-    "vault-agent-postgres"
-    "vault-agent-openwebui"
     "vault-agent-postgres-bootstrap"
     "vault-agent-openwebui-bootstrap"
     "vault-agent-pgadmin-bootstrap"
     "vault-agent-grafana-bootstrap"
+)
+
+# Containers of services that earlier releases ran and this one does not.
+# `stack start` and `stack stop` remove them, so upgrading never leaves an
+# orphaned container running. Not part of any profile.
+# shellcheck disable=SC2034  # read by aixcl_remove_retired_containers (docker_utils.sh)
+RETIRED_SERVICES=(
+    "vault-agent-postgres"
+    "vault-agent-openwebui"
 )
 
 # Function to validate service name

@@ -10,7 +10,7 @@ listener "tcp" {
   address     = "127.0.0.1:8200"
   # TLS is disabled: the listener is bound to loopback only, so it is not
   # reachable from outside the host regardless of firewall state. Every
-  # consumer in this repo (vault-agent sidecars, bootstrap scripts, the
+  # consumer in this repo (the bootstrap agents, the
   # aixcl CLI) already connects via 127.0.0.1 -- confirmed by grepping
   # every VAULT_ADDR reference in the repo, none use a non-loopback
   # address (#1996). Compensating control: host firewall, defense in depth.

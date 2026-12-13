@@ -182,38 +182,6 @@ check_approle() {
     fi
 }
 
-# Check Vault agents
-check_vault_agents() {
-    local agents
-    agents=$(${DOCKER_BIN:-docker} ps --format "{{.Names}}" 2>&1 | grep "vault-agent" || true)
-
-    if [ -n "$agents" ]; then
-        local count
-        count=$(echo "$agents" | wc -l)
-        echo -e "Vault Agents:         ${GREEN}$count running${NC}"
-        echo "$agents" | sed 's/^/                      - /'
-        return 0
-    else
-        echo -e "Vault Agents:         ${YELLOW}None running${NC}"
-        return 1
-    fi
-}
-
-# Check generated credentials
-check_credentials() {
-    if [ -d "/tmp/aixcl-secrets" ]; then
-        local cred_files
-        cred_files=$(ls -1 /tmp/aixcl-secrets/ 2>&1 | wc -l)
-        if [ "$cred_files" -gt 0 ]; then
-            echo -e "Generated Creds:      ${GREEN}$cred_files files${NC}"
-            ls -1 /tmp/aixcl-secrets/ 2>&1 | sed 's/^/                      - /'
-            return 0
-        fi
-    fi
-    echo -e "Generated Creds:      ${YELLOW}None found${NC}"
-    return 0
-}
-
 # Overall initialization status
 check_initialization_status() {
     echo ""
@@ -231,8 +199,6 @@ check_initialization_status() {
     check_roles || all_checks_passed=false
     check_policies || all_checks_passed=false
     check_approle || all_checks_passed=false
-    check_vault_agents || all_checks_passed=false
-    check_credentials || all_checks_passed=false
 
     echo ""
 

@@ -25,7 +25,6 @@ scripts/
 |   +-- grafana-entrypoint.sh
 |   +-- ollama-entrypoint.sh
 |   +-- openwebui-entrypoint.sh
-|   +-- openwebui-vault-entrypoint.sh
 |   +-- pgadmin-entrypoint.sh
 |   +-- postgres-exporter-entrypoint.sh
 |   `-- postgres-secret-entrypoint.sh
@@ -37,7 +36,7 @@ scripts/
 |   +-- setup-hooks.sh
 |   +-- setup-podman-rootless.sh
 |   `-- validate-volume-consistency.sh
-`-- vault/            # Vault agent and bootstrap scripts
+`-- vault/            # Vault command library and bootstrap scripts
 ```
 
 ## Categories
@@ -56,4 +55,4 @@ One-time setup and maintenance utilities run directly by the operator.
 - **init-volumes.sh** - Initialise Docker volumes before first stack start
 
 ### vault/
-Vault agent configuration and secret bootstrap scripts.
+Vault command library and secret bootstrap scripts.

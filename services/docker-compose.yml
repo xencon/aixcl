@@ -98,74 +98,6 @@ services:
       retries: 5
       start_period: 30s
 
-  # Vault Agent sidecar for PostgreSQL (runs alongside postgres)
-  vault-agent-postgres:
-    image: docker.io/hashicorp/vault:2.2.2
-    container_name: vault-agent-postgres
-    pull_policy: missing
-    cap_drop:
-      - ALL
-    cap_add:
-      - SETUID
-      - SETGID
-    volumes:
-      - ../scripts/vault/vault-agent.sh:/usr/local/bin/vault-agent.sh:ro
-    tmpfs:
-      - /vault/file:noexec,nosuid,size=1m
-      - /vault/logs:noexec,nosuid,size=1m
-    environment:
-      VAULT_ADDR: http://127.0.0.1:8200
-      VAULT_TOKEN: ${VAULT_TOKEN:-}
-    command: /usr/local/bin/vault-agent.sh postgres
-    network_mode: host
-    depends_on:
-      - vault
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 64M
-    security_opt:
-      - no-new-privileges:true
-
-  # Vault Agent sidecar for Open WebUI (runs alongside open-webui)
-  vault-agent-openwebui:
-    image: docker.io/hashicorp/vault:2.2.2
-    container_name: vault-agent-openwebui
-    pull_policy: missing
-    cap_drop:
-      - ALL
-    cap_add:
-      - SETUID
-      - SETGID
-    volumes:
-      - ../scripts/vault/vault-agent-openwebui.sh:/usr/local/bin/vault-agent-openwebui.sh:ro
-    tmpfs:
-      - /vault/file:noexec,nosuid,size=1m
-      - /vault/logs:noexec,nosuid,size=1m
-    environment:
-      VAULT_ADDR: http://127.0.0.1:8200
-      VAULT_TOKEN: ${VAULT_TOKEN:-}
-    command: /usr/local/bin/vault-agent-openwebui.sh
-    network_mode: host
-    depends_on:
-      - vault
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 64M
-    security_opt:
-      - no-new-privileges:true
-
   # Bootstrap service for PostgreSQL Vault KV password
   vault-agent-postgres-bootstrap:
     image: docker.io/hashicorp/vault:2.2.2
@@ -674,7 +606,6 @@ services:
     network_mode: host
     depends_on:
       - postgres
-      - vault-agent-postgres
     restart: unless-stopped
     deploy:
       resources:

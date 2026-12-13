@@ -52,15 +52,15 @@ check() {
 }
 
 export STUB_OLD=""
-export STUB_NAMES="ollama vault postgres grafana vault-agent-postgres vault-agent-postgres-bootstrap my-postgres unrelated"
+export STUB_NAMES="ollama vault postgres grafana vault-agent-postgres-bootstrap my-postgres unrelated"
 check "Only bld containers plus unrelated ones: passes" 0 bld
 
-export STUB_NAMES="ollama vault postgres vault-agent-postgres vault-agent-openwebui vault-agent-grafana-bootstrap"
-check "Open WebUI sidecar under bld (#2126 leak): fails" 1 bld
-grep -q "vault-agent-openwebui" "${_tmp_dir}/out" || { log_error "Leaked container not named in output"; exit 1; }
+export STUB_NAMES="ollama vault postgres vault-agent-postgres-bootstrap vault-agent-openwebui-bootstrap vault-agent-grafana-bootstrap"
+check "Open WebUI agent under bld (#2126 leak): fails" 1 bld
+grep -q "vault-agent-openwebui-bootstrap" "${_tmp_dir}/out" || { log_error "Leaked container not named in output"; exit 1; }
 log_success "Leaked container is named in the output"
 
-export STUB_NAMES="ollama vault open-webui pgadmin vault-agent-openwebui"
+export STUB_NAMES="ollama vault open-webui pgadmin vault-agent-openwebui-bootstrap"
 check "Same containers under sys: passes" 0 sys
 
 export STUB_NAMES="ollama vault open-webui pgadmin"

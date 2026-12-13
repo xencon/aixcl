@@ -1,49 +1,47 @@
 # HashiCorp Vault Integration
 
-**Phase 3** | Centralized Dynamic Secrets Management
+Centralized secrets management for the bld and sys profiles
 
 ## Overview
 
-Vault provides **dynamic, short-lived credentials** for AIXCL services, replacing static Docker secrets with credentials that:
-- Exist only for a limited time (TTL)
-- Auto-rotate without service restart
-- Have complete audit logging
-- Can be instantly revoked
+Vault holds every service password in the stack. Nothing is hardcoded in compose files or `.env`.
+
+- **Service passwords** (PostgreSQL, Open WebUI, pgAdmin, Grafana) are generated once by `vault init` and stored in the Vault KV engine.
+- **Bootstrap agents** -- one-shot containers named `vault-agent-<service>-bootstrap` -- read those passwords from Vault at stack start and write them into the shared `aixcl-vault-secrets` volume, then exit. `stack status` reports them as healthy one-shots.
+- **Services** read their password from that volume (mounted at `/run/secrets`) when they start.
+- **Dynamic database credentials** are short-lived PostgreSQL users issued on request by the Vault database secrets engine, for operators and tools that need temporary access (`./aixcl vault credentials`).
 
 Vault runs in **production server mode** with file-based persistent storage. Secrets survive container restarts. Unseal keys are GPG-encrypted and stored in `.security/` (gitignored).
 
 ## Architecture
 
 ```
-+-------------------------------------------------------------+
-|                      AIXCL Stack                           |
-|  +--------------+    +--------------+    +--------------+   |
-|  |   Services   |----| Vault Agent  |----|    Vault     |   |
-|  | (PostgreSQL) |    |  (sidecar)   |    |   Server     |   |
-|  |  (Grafana)   |    +--------------+    +--------------+   |
-|  +--------------+                            |              |
-|                                              |              |
-|                              +---------------+----------+   |
-|                              v                          |   |
-|                       +--------------+                  |   |
-|                       |  PostgreSQL  |                  |   |
-|                       | (Dynamic     |                  |   |
-|                       |  Creds)      |                  |   |
-|                       +--------------+                  |   |
-|                                                         |   |
-|  +------------------------------------------------+    |   |
-|  | Audit Log: Every credential access logged       |    |   |
-|  +------------------------------------------------+    |   |
-+-------------------------------------------------------------+
+  vault init (first start)             stack start (every start)
+  +------------------------+           +-----------------------------+
+  | generate passwords     |           | bootstrap agents (one-shot) |
+  | -> Vault KV            |---------->| read KV, write files to the |
+  | configure database     |           | aixcl-vault-secrets volume  |
+  | secrets engine + roles |           +--------------+--------------+
+  +------------------------+                          |
+                                                      v
+                                       +-----------------------------+
+                                       | postgres, open-webui,       |
+                                       | pgadmin, grafana,           |
+                                       | postgres-exporter read      |
+                                       | /run/secrets at start       |
+                                       +-----------------------------+
+
+  ./aixcl vault credentials  -> database/creds/aixcl-app (1h TTL)
+  ./aixcl vault rotate       -> revoke outstanding dynamic leases
 ```
 
-## Dynamic Secrets Flow
+## Dynamic Credentials Flow
 
-1. **Service needs DB credentials** -> Requests from Vault Agent
-2. **Vault generates new credentials** -> Creates PostgreSQL user with random password
-3. **Service uses credentials** -> Connects to database
-4. **TTL expires** -> Vault automatically revokes PostgreSQL user
-5. **New credentials generated** -> Seamless rotation
+1. **Request** -> `./aixcl vault credentials` reads `database/creds/aixcl-app`
+2. **Vault creates a PostgreSQL user** with a random password and a lease
+3. **Use** -> connect with the printed username and password
+4. **TTL expires** -> Vault drops the user automatically
+5. **Revoke early** -> `./aixcl vault rotate` revokes every outstanding lease
 
 ## Quick Start
 
@@ -92,9 +90,9 @@ vault read database/creds/aixcl-app
 
 ### aixcl-app (Application Credentials)
 
-- **Purpose**: Regular application connections (Open WebUI)
+- **Purpose**: Temporary application-level access for operators and tools
 - **Permissions**: USAGE/CREATE on public schema; SELECT, INSERT, UPDATE, DELETE on all tables
-- **TTL**: 1 hour (auto-rotates)
+- **TTL**: 1 hour
 - **Max TTL**: 24 hours
 - **Revocation**: `REASSIGN OWNED BY` + `DROP OWNED BY` + `DROP ROLE` -- handles roles that own tables
 
@@ -121,24 +119,13 @@ The `.security/` directory is gitignored, mode 700, files mode 600.
 
 For full key management guidance see [SECURITY.md -- Vault Unseal Key Management](/SECURITY.md).
 
-## Security Benefits
+## Security Properties
 
-### Before (Docker Secrets)
-```
-Static password in environment
-Manual rotation required
-No audit of credential usage
-Long-lived credentials
-```
-
-### After (Vault Dynamic Secrets)
-```
-Credentials exist only 1 hour
-Automatic rotation every TTL
-Every access logged with user/timestamp
-Instant revocation capability
-No static passwords in config
-```
+- No passwords in compose files, `.env` or the repository
+- Service passwords are generated per installation and readable only from Vault and the secrets volume
+- Dynamic credentials expire on their own (1 hour for `aixcl-app`, 15 minutes for `aixcl-admin`) and can be revoked at once
+- Every Vault access is logged
+- Unseal keys are GPG-encrypted; Vault cannot be read without the operator's key
 
 ## Monitoring
 
@@ -157,9 +144,8 @@ No static passwords in config
 
 ### Key Metrics
 
-- **Credential generation rate**: Should match service connections
 - **Failed authentication**: Watch for brute force attempts
-- **Lease expiration**: Ensure auto-rotation working
+- **Outstanding leases**: Dynamic credentials no longer needed should be revoked (`./aixcl vault rotate`)
 - **Audit log growth**: Plan log rotation
 
 ## Troubleshooting
@@ -232,17 +218,15 @@ Postgres, then any dependent service that already failed to connect:
 ./aixcl service restart open-webui
 ```
 
-### Credentials Not Rotating
+### Revoking Dynamic Credentials
 
 ```bash
-# Check lease list
+# Revoke every outstanding aixcl-app lease
+./aixcl vault rotate
+
+# Inspect leases and role TTLs directly (requires VAULT_TOKEN set)
 vault list sys/leases/lookup/database/creds/aixcl-app
-
-# Verify TTL on role
 vault read database/roles/aixcl-app
-
-# Force rotation
-vault lease revoke -prefix database/creds/aixcl-app
 ```
 
 ### Service Can't Connect (postgres auth failed)
@@ -265,29 +249,20 @@ This always re-POSTs the current PostgreSQL password to the database engine.
 podman logs -f vault
 ```
 
-## Compliance
+## Compliance Notes
 
-### PCI DSS
-
-| Requirement | Vault Implementation |
-|-------------|---------------------|
-| 8.2.4 | Dynamic credentials (1h TTL) |
-| 10.2.1 | Audit logs (who accessed what) |
-| 8.2.5 | No shared accounts (each service gets unique creds) |
-| 8.2.6 | Unique IDs for each credential |
-
-### SOC 2
-
-- **CC6.1**: Encryption at rest (GPG-encrypted unseal keys) and in transit
-- **CC6.2**: Access controls via policies
-- **CC7.2**: Audit trail of all credential access
-- **CC8.1**: Change management for credential rotation
+| Control | Vault implementation |
+|---------|----------------------|
+| Short-lived credentials | Dynamic database credentials with 1h (app) and 15m (admin) TTLs |
+| Audit trail | Vault audit log of every access |
+| Secrets out of configuration | Service passwords live only in Vault and the secrets volume |
+| Key protection | GPG-encrypted unseal key shares |
 
 ## References
 
 - [Vault PostgreSQL Database Secrets Engine](https://developer.hashicorp.com/vault/docs/secrets/databases/postgresql)
 - [Vault AppRole Authentication](https://developer.hashicorp.com/vault/docs/auth/approle)
-- [Vault Agent with Auto-Auth](https://developer.hashicorp.com/vault/docs/agent/autoauth)
+- [Vault KV Secrets Engine](https://developer.hashicorp.com/vault/docs/secrets/kv)
 - [SECURITY.md -- Vault Unseal Key Management](/SECURITY.md)
 
 ---

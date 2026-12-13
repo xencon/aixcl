@@ -15,7 +15,7 @@
 #   1. Every service enumerated in a profile's Includes section must appear
 #      in that profile's PROFILE_SERVICES, and vice versa
 #   2. $INFERENCE_ENGINE in PROFILE_SERVICES resolves to ollama
-#   3. vault-agent-* sidecars and bootstraps are implementation detail and
+#   3. vault-agent-* bootstrap agents are implementation detail and
 #      exempt from the doc side
 #   4. A display name in the doc with no slug mapping fails the check --
 #      extend DISPLAY_TO_SLUG below when a new service is documented
