@@ -1,7 +1,7 @@
 ---
 name: AIXCL Release Notes Template
 description: Canonical source of truth for GitHub release formatting
-version: 3.1
+version: 3.2
 ---
 
 <!--
@@ -13,7 +13,11 @@ version: 3.1
 
 ## AIXCL vX.Y.Z
 
-**One-line summary describing this release.**
+One-line summary describing this release.
+
+### Breaking Changes
+
+- ✅ Change that breaks existing use (only when the entry has any)
 
 ### Upgrade Notes
 
@@ -50,7 +54,12 @@ version: 3.1
 
 <!--
   Rendered by scripts/utils/release-notes.sh (called from release.yml).
-  Every "### <Section>" of the CHANGELOG entry is carried: Upgrade Notes
-  first, then Security, Added, Changed, Fixed, Removed, Documentation, then
-  any other section in the order it appears. Empty sections are omitted.
+  Every "### <Section>" of the CHANGELOG entry is carried: Breaking Changes,
+  Upgrade Notes and Migration Guide first, then Security, Added, Changed,
+  Fixed, Removed, Documentation, then any other section in the order it
+  appears. Process sections (Related Issues, Verification, Contributors,
+  Deferred) stay in the CHANGELOG. Items are the top-level bullets, ticked
+  or plain; unticked items are left out. Empty sections are omitted. The
+  summary is the "### Summary" paragraph without a "Release vX.Y.Z --"
+  prefix. Every release page is rendered this way.
 -->

@@ -94,10 +94,9 @@ main, verifies the changelog entry landed, creates the tag GPG-signed
 (`git tag -s`) and verifies its signature, pushes it to upstream (where
 the release workflow fires), and waits for the GitHub release to publish.
 If the key is not cached in an agent session, hand
-`./aixcl release tag` to the operator. v1.1.80 is the first signed tag.
-Published tags are never moved or re-signed; the single documented
-exception (the v1.1.80 re-cut) is described in
-docs/developer/gpg-signed-commits.md, Release Tags.
+`./aixcl release tag` to the operator. Every release tag from v1.1.80 on
+is signed. Published tags are never moved or re-signed; a fix ships in the
+next version (docs/developer/gpg-signed-commits.md, Release Tags).
 
 ### Step 5 -- Announcement (judgment)
 

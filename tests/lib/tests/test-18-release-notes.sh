@@ -35,7 +35,7 @@ cat > "$WORK/CHANGELOG.md" << 'EOF'
 
 ### Summary
 
-Second release.
+Release v2.0.1 -- second release.
 
 ### Fixed
 
@@ -53,10 +53,23 @@ Second release.
 
 - [x] **Docs**: guide added.
 
-### Deferred
+### Configuration
 
-- [x] **Later**: moved to the next release.
+- [x] **Later**: a custom section.
 - [ ] **Unticked**: not carried.
+
+### Breaking Changes
+
+- **Renamed**: plain bullet, older format.
+  - nested detail, not carried
+
+### Related Issues
+
+- Fixes #11
+
+### Verification
+
+- [x] process only
 
 ### Added
 
@@ -72,13 +85,19 @@ EOF
 out=$(bash "$NOTES" v2.0.1 v2.0.0 "$WORK/CHANGELOG.md")
 heads=$(printf '%s\n' "$out" | grep -E '^#{2,4} ' | tr '\n' '|')
 
-assert_equals "$heads" "## AIXCL v2.0.1|### Upgrade Notes|### What's New in v2.0.1|#### Security|#### Added|#### Fixed|#### Documentation|#### Deferred|### Resources|" "every section carried, Upgrade Notes first, known order then others"
-assert_equals "$(printf '%s\n' "$out" | grep -c 'Second release.')" "1" "summary carried"
+assert_equals "$heads" "## AIXCL v2.0.1|### Breaking Changes|### Upgrade Notes|### What's New in v2.0.1|#### Security|#### Added|#### Fixed|#### Documentation|#### Configuration|### Resources|" "content sections carried in order; process sections left out"
+assert_equals "$(printf '%s\n' "$out" | grep -cx 'Second release.')" "1" "summary carried without the Release prefix"
 assert_equals "$(printf '%s\n' "$out" | grep -c 'Fix one: repaired (#11)')" "1" "bold stripped and Fixes normalised"
 assert_equals "$(printf '%s\n' "$out" | grep -c 'Unticked')" "0" "unticked items left out"
+assert_equals "$(printf '%s\n' "$out" | grep -c 'Renamed: plain bullet')" "1" "plain bullets carried"
+assert_equals "$(printf '%s\n' "$out" | grep -cE 'nested detail|process only|Fixes #11')" "0" "nested bullets and process sections left out"
 assert_equals "$(printf '%s\n' "$out" | grep -c 'Old fix')" "0" "other entries left out"
 assert_equals "$(printf '%s\n' "$out" | grep -c 'compare/v2.0.0...v2.0.1')" "1" "full changelog link"
-assert_equals "$(LC_ALL=C grep -c $'^- \xe2\x9c\x85 ' <<< "$out")" "6" "items rendered with the release check mark"
+assert_equals "$(LC_ALL=C grep -c $'^- \xe2\x9c\x85 ' <<< "$out")" "7" "items rendered with the release check mark"
+
+first=$(bash "$NOTES" v2.0.0 "" "$WORK/CHANGELOG.md")
+assert_equals "$(printf '%s\n' "$first" | grep -c 'tree/v2.0.0')" "1" "first release footer links the tree"
+assert_equals "$(printf '%s\n' "$first" | grep -c 'Old fix')" "1" "last entry in the file is rendered"
 
 rc=0
 bash "$NOTES" v9.9.9 v2.0.1 "$WORK/CHANGELOG.md" > /dev/null 2>&1 || rc=$?
