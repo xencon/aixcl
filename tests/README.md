@@ -40,7 +40,7 @@ tests/
 |       +-- test-11-wildcard-listeners.sh
 |       +-- test-12-profile-containers.sh
 |       +-- test-13-stale-containers.sh
-|       +-- test-14-default-model.sh
+|       +-- test-14-no-model-download.sh
 |       +-- test-15-release-fork-tags.sh
 |       +-- test-16-release-signed-tag.sh
 |       +-- test-17-changelog-draft-override.sh
