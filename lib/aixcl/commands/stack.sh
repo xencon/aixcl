@@ -1114,7 +1114,6 @@ function start() {
             vault_settle=$((vault_settle + 1))
         done
         echo ""
-        ensure_default_model "$profile"
         status
         return 0
     else
@@ -1122,32 +1121,6 @@ function start() {
         echo "Check logs: ./aixcl stack logs"
         exit 1
     fi
-}
-
-# Pull the profile's DEFAULT_MODEL once, when it is set and not installed
-# (#2210). Never fails start: a failed pull (offline, registry down) warns
-# and leaves the stack running. AIXCL_SKIP_DEFAULT_MODEL=1 skips it.
-ensure_default_model() {
-    local profile="$1"
-    local model
-    model="$(get_profile_default_model "$profile")"
-    [ -z "$model" ] && return 0
-    if [ "${AIXCL_SKIP_DEFAULT_MODEL:-0}" = "1" ]; then
-        echo "Default model $model not checked (AIXCL_SKIP_DEFAULT_MODEL=1)."
-        return 0
-    fi
-    local engine="${INFERENCE_ENGINE:-ollama}"
-    local container
-    container="$(get_engine_container "$engine")"
-    if is_model_installed "$model" "$engine" "$container"; then
-        return 0
-    fi
-    echo "Pulling the $profile profile's default model: $model (one-time download)"
-    if ! add "$model"; then
-        echo "[WARN] Could not pull the default model $model. The stack is running;"
-        echo "       add it later with: ./aixcl models add $model"
-    fi
-    return 0
 }
 
 function stop() {

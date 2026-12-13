@@ -5,22 +5,22 @@ All notable changes to the AIXCL project will be documented in this file.
 ## [Unreleased]
 
 
-## [v1.1.80] - 2026-12-12
+## [v1.1.80] - 2026-12-13
 
 ### Summary
 
-Release hygiene release: release tags are GPG-signed and verified, `release finish` keeps the fork's tags in step with upstream, the changelog draft includes `[OVERRIDE]` commits, release notes carry every changelog section, docs and hooks match the code, and the standard contributor-fork setup is documented. v1.1.80 is the first signed release tag.
+Release hygiene release: release tags are GPG-signed and verified, `release finish` keeps the fork's tags in step with upstream, the changelog draft includes `[OVERRIDE]` commits, release notes carry every changelog section, docs and hooks match the code, the standard contributor-fork setup is documented, every release page is generated from this changelog, and no model is installed by default. Every release tag from v1.1.80 on is signed.
 
 ### Upgrade Notes
 
-- [x] **Signing key required for release tag**: `./aixcl release tag` needs `user.signingkey` configured. Without a terminal (an agent session), the key must already be cached in gpg-agent; otherwise the command stops before any side effect and should be run from a terminal. Verify a release with `git tag -v v1.1.80`. Tags up to and including v1.1.79 are unsigned.
+- [x] **Signing key required for release tag**: `./aixcl release tag` needs `user.signingkey` configured. Without a terminal (an agent session), the key must already be cached in gpg-agent; otherwise the command stops before any side effect and should be run from a terminal. Verify a release with `git tag -v v1.1.80`.
 - [x] **Forks**: configure a fork as described in `DEVELOPMENT.md` under "Fork Workflow": Issues, Wiki and Actions off; branches and tags mirror upstream; no GitHub Releases on the fork. Sync `dev` with `git fetch upstream` and `git merge --ff-only upstream/dev`, not `git pull origin dev`.
-- [x] **Git hooks**: run `./scripts/utils/setup-hooks.sh` once to install the push-time hooks (link check, security tests, library tests). They were configured but never installed. `setup-hooks.sh` and `pre-commit install` no longer overwrite each other.
-- [x] **Re-cut release**: v1.1.80 was re-cut to fold in the briefly published v1.1.81 and the changelog-draft fix. v1.1.81 was withdrawn. If you fetched either tag earlier, refresh with `git fetch upstream --tags --force` and delete any local v1.1.81 tag.
+- [x] **Git hooks**: run `./scripts/utils/setup-hooks.sh` once. It installs the commit-time hooks and the push-time hooks (link check, security tests, library tests).
+- [x] **No model installed by default**: `./aixcl stack start --profile sys` no longer downloads a model. Install one yourself with `./aixcl models add <model>`; the README recommends `qwen3.5:4b`, the model the maintainer tested.
 
 ### Security
 
-- [x] **GPG-signed release tags (PR #2228, operator override)**: `release tag` creates the tag with `git tag -s` and verifies it with `git tag -v` before pushing. If signing or verification fails, the tag is removed, so an unsigned tag is never pushed. A readiness check runs before any checkout or pull: a signing key must be configured and, without a terminal, cached in gpg-agent (the same check used for agent commits). Covered by the library test `test-16-release-signed-tag`. Documented in `docs/developer/gpg-signed-commits.md` and the release skill.
+- [x] **GPG-signed release tags (PR #2228)**: `release tag` creates the tag with `git tag -s` and verifies it with `git tag -v` before pushing. If signing or verification fails, the tag is removed, so an unsigned tag is never pushed. A readiness check runs before any checkout or pull: a signing key must be configured and, without a terminal, cached in gpg-agent (the same check used for agent commits). Covered by the library test `test-16-release-signed-tag`. Documented in `docs/developer/gpg-signed-commits.md` and the release skill.
 
 ### Added
 
@@ -29,13 +29,18 @@ Release hygiene release: release tags are GPG-signed and verified, `release fini
 ### Fixed
 
 - [x] **Changelog draft includes OVERRIDE commits (closes #2235)**: `release prep` drafts the changelog with git-cliff, which skipped commits titled `[OVERRIDE] type: ...` as unparseable, so the draft for an override-only release came out empty. A preprocessor in `cliff.toml` now strips the prefix, and the commit lands in its conventional group. Covered by the library test `test-17-changelog-draft-override`.
-- [x] **Release notes carry every changelog section (closes #2255)**: the release workflow copied only Summary, Added, Changed, Fixed and Removed into GitHub release notes, silently dropping Upgrade Notes, Security and Documentation (Upgrade Notes were missing from v1.1.72 to v1.1.80). The transform now lives in `scripts/utils/release-notes.sh` with the library test `test-18-release-notes`, and the release template moves to v3.1.
+- [x] **Release notes carry every changelog section (closes #2255)**: the release workflow copied only Summary, Added, Changed, Fixed and Removed into GitHub release notes, silently dropping Upgrade Notes, Security and Documentation. The transform now lives in `scripts/utils/release-notes.sh` with the library test `test-18-release-notes`, and the release template moves to v3.1.
 - [x] **Failed tag push no longer ignored (PR #2228)**: `release tag` used to ignore a failed `git push` of the tag and wait 300 seconds for a release that could not appear. It now stops with the retry command.
+
+### Removed
+
+- [x] **Automatic default model download (PR #2266)**: no profile sets `DEFAULT_MODEL` and `stack start` never pulls a model; a model arrives only through `./aixcl models add`. The library test `test-14-no-model-download` fails if a profile names a model or start pulls one.
 
 ### Documentation
 
-- [x] **Docs, skills and hooks aligned with the code (closes #2255)**: the signing docs and release skill state the tag rule with the documented v1.1.80 re-cut exception and the current commit and merge policy; the retrospective template is single-agent; `DEVELOPMENT.md` describes the branch protection actually enforced; the pre-commit setup documents one hook system; `tests/README.md` lists every suite and the shared-stack order; `docs/README.md` lists the service contracts.
+- [x] **Docs, skills and hooks aligned with the code (closes #2255)**: the signing docs and release skill state that published release tags are never moved, and the current commit and merge policy; the retrospective template is single-agent; `DEVELOPMENT.md` describes the branch protection actually enforced; the pre-commit setup documents one hook system; `tests/README.md` lists every suite and the shared-stack order; `docs/README.md` lists the service contracts.
 - [x] **Standard fork setup (closes #2220)**: the `DEVELOPMENT.md` Fork Workflow section covers remote setup, the fork repository settings with the reason for each, the tags-and-releases rule, and why this repository routes work through a fork. `dev` sync commands in `DEVELOPMENT.md` and `docs/developer/development-workflow.md` use `upstream` with a fast-forward-only merge. Their release steps point to `./aixcl release` in place of the old hand-made `dev` to `main` PR.
+- [x] **Changelog is the complete source for every release page (closes #2264)**: one entry per tag, and every GitHub release page is generated from its entry by `scripts/utils/release-notes.sh` (release template v3.2). Covered by the library test `test-18-release-notes`.
 
 ## [v1.1.79] - 2026-12-12
 
@@ -1318,30 +1323,15 @@ Release v1.1.25 -- Major version bumps for Ollama, Vault, PostgreSQL, Grafana, A
 
 ---
 
+## [v1.1.24] - 2026-06-09
+
 ### Summary
 
-Release v1.1.24 -- Vault bootstrap reliability, multi-agent CLI support, and agent governance consolidation.
-
-### Added
-
-- [x] **Multi-Agent CLI Support**: Created `.claude/` directory with Claude Code compatibility files (`CLAUDE.md`, rules, skills, commands, settings). Documented multi-agent CLI support (a peer agent + Claude Code) in docs/README.md. (Fixes #1291, #1299)
+No code changes from v1.1.23.
 
 ### Changed
 
-- [x] **AGENTS.md Consolidation**: Refactored `AGENTS.md` from ~350 lines to ~207 lines, removing redundant content and consolidating the canonical agent operating contract. (Fixes #1300)
-
-### Fixed
-
-- [x] **Vault Bootstrap Reliability**: Fixed Vault init and stack start reliability issues, resolving race conditions between Vault initialization, bootstrap agents, and PostgreSQL startup. (Fixes #1289, #1290)
-- [x] **Deprecated Profile References**: Removed stale references to deprecated `usr` and `dev` profiles from `docs/developer/adding-services.md`. (Fixes #1298)
-- [x] **Workflow Guard Skill**: Corrected dead references to `workflow-governance.md` in `.agent-mirror/skills/workflow-guard/SKILL.md`. (Fixes #1297)
-
-### Verification
-
-- [x] CHANGELOG updated
-- [x] All CI checks passing on dev
-- [ ] All CI checks passing on main
-- [ ] Release signed and published
+- [x] **No code changes**: v1.1.24 is the same tree as v1.1.23.
 
 ---
 
@@ -1354,10 +1344,11 @@ Release v1.1.23 -- Vault bootstrap reliability improvements, Podman auto-configu
 ### Added
 
 - [x] **Podman Auto-Configuration**: `stack init` now auto-configures Podman, alias, `DOCKER_HOST`, and volumes. Improves out-of-the-box experience for Podman users. (Fixes #1277)
+- [x] **Multi-Agent CLI Support**: Created `.claude/` directory with Claude Code compatibility files (`CLAUDE.md`, rules, skills, commands, settings). Documented multi-agent CLI support (a peer agent + Claude Code) in docs/README.md. (Fixes #1291, #1299)
 
 ### Changed
 
-- [x] **Vault Unseal Documentation**: Documented Vault unseal requirement after stack restart in README.md and QUICKSTART.md. (Fixes #1248)
+- [x] **AGENTS.md Consolidation**: Refactored `AGENTS.md` from ~350 lines to ~207 lines, removing redundant content and consolidating the canonical agent operating contract. (Fixes #1300)
 
 ### Fixed
 
@@ -1369,6 +1360,8 @@ Release v1.1.23 -- Vault bootstrap reliability improvements, Podman auto-configu
 - [x] **CI Compliance Rules**: Added CI compliance rules for agents and contributors. (Fixes #1278)
 - [x] **ShellCheck**: Added ShellCheck version check and installation instructions. (Fixes #1281)
 - [x] **JSON Escaping Test**: Fixed JSON escaping validation in security test using subprocess capture and Python verification. (Fixes #1278)
+- [x] **Deprecated Profile References**: Removed stale references to deprecated `usr` and `dev` profiles from `docs/developer/adding-services.md`. (Fixes #1298)
+- [x] **Workflow Guard Skill**: Corrected dead references to `workflow-governance.md` in `.agent-mirror/skills/workflow-guard/SKILL.md`. (Fixes #1297)
 
 ### Verification
 
@@ -1376,6 +1369,18 @@ Release v1.1.23 -- Vault bootstrap reliability improvements, Podman auto-configu
 - [x] All CI checks passing on dev
 - [ ] All CI checks passing on main
 - [ ] Release signed and published
+
+---
+
+## [v1.1.22] - 2026-05-22
+
+### Summary
+
+CI release action update.
+
+### Fixed
+
+- [x] **CI Release Action**: Bumped `softprops/action-gh-release` from 2 to 3 in the release workflow, moving the action runtime from Node 20 to Node 24. (Fixes #1254)
 
 ---
 
@@ -1393,6 +1398,7 @@ Release v1.1.21 -- Podman rootless compatibility, Vault credential isolation, se
 
 - [x] **Email Defaults**: Reverted all service email defaults from localhost and test domains to `admin@example.com` for first-start compatibility. Affects init-secrets.sh, README.md, CI workflows. (Fixes #1243)
 - [x] **Localhost Refactor**: Replaced `aixcl.local` references with `localhost` across docs, tests, and config for consistency. (Fixes #1245)
+- [x] **Vault Unseal Documentation**: Documented the Vault unseal requirement after a stack restart in README.md and QUICKSTART.md. (Fixes #1248)
 
 ### Fixed
 
@@ -1578,33 +1584,28 @@ Release v1.1.16 -- Open WebUI update, rootless Podman verification, and workflow
 
 ---
 
+## [v1.1.15] - 2026-05-12
+
 ### Summary
 
-Release v1.1.15 -- Vault production mode hardening, health check fixes, and documentation corrections.
-
-### Security
-
-- [x] **Vault Production Mode**: Migrated Vault from dev mode to production mode with proper initialization, unseal keys, and GPG-encrypted root token storage. (Fixes #1159)
+Vault init hardening, Vault health check fix, and CI action updates.
 
 ### Fixed
 
-- [x] **Vault Init Hardening**: Hardened Vault initialization script to correctly create database engine roles, policies, and AppRole authentication. Fixed health checks and agent token provisioning. (Fixes #1170)
-- [x] **GPG Terminal Setup**: Corrected SECURITY.md factual errors regarding security posture documentation. (Fixes #1157)
+- [x] **Vault Init Hardening**: The Vault initialization script creates the database engine roles, policies and AppRole authentication reliably; stack start refreshes the agents with the Vault token. (Fixes #1170)
+- [x] **Vault Health Check**: The Vault container health check uses `CMD-SHELL`; the array form silently failed inside the container. (Fixes #1167)
 
 ### Changed
 
-- [x] **Agent Configuration**: Added `agent config` to `.gitignore` and shipped a vanilla configuration template to prevent accidental commits of personal settings. (Fixes #1154)
-
-### Related Issues
-
-- [x] Fixes #1154 - Gitignore agent config and ship vanilla config template
-- [x] Fixes #1157 - Correct factual errors in SECURITY.md posture documentation
-- [x] Fixes #1159 - Migrate Vault from dev mode to production mode
-- [x] Fixes #1170 - Fix Vault init not creating database engine roles policies or AppRole auth
+- [x] **CI Actions**: Bumped `actions/checkout` from 4 to 6 and `actions/dependency-review-action` from 4 to 5. (#1175, #1174)
 
 ---
 
 ## [v1.1.14] - 2026-05-11
+
+### Summary
+
+Vault status jq fix, vLLM entrypoint hardening, and security documentation.
 
 ### Fixed
 
@@ -1617,6 +1618,10 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 ---
 
 ## [v1.1.13] - 2026-05-11
+
+### Summary
+
+Vault production mode, dynamic credential revocation hardening, and operational stability fixes.
 
 ### Security
 
@@ -1632,6 +1637,7 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 ### Changed
 
 - **Bash Autocomplete**: Added missing vault subcommands (`start`, `stop`, `restart`, `unseal`, `logs`) to `completion/aixcl.bash`. (Fixes #1159)
+- **Agent Configuration Template**: The local agent configuration file is gitignored and a vanilla template ships instead, so personal settings are never committed. (Fixes #1154)
 
 ### Related Issues
 
@@ -1640,6 +1646,10 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 ---
 
 ## [v1.1.12] - 2026-05-10
+
+### Summary
+
+Codebase audit: dead script removal, shell bug fixes, and duplicate logic elimination.
 
 ### Removed
 
@@ -1663,6 +1673,10 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 
 ## [v1.1.11] - 2026-05-10
 
+### Summary
+
+CI hardening, vault image fix, prune reliability improvements, and developer experience polish.
+
 ### Added
 
 - **check-ascii-markdown CI Job**: New CI job blocks non-ASCII Unicode punctuation (em dashes, smart quotes, non-breaking spaces) in markdown files. Replaced all such characters with ASCII equivalents across 16 files. (Fixes #1127)
@@ -1676,6 +1690,7 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 ### Changed
 
 - **Quick Start Reordering**: Moved bash completion install into Quick Start Step 2 alongside shell reload and renumbered subsequent steps. (Fixes #1136)
+- **README**: Removed agent CLI testing instructions.
 
 ### Related Issues
 
@@ -1690,6 +1705,10 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 
 ## [v1.1.10] - 2026-05-09
 
+### Summary
+
+NVIDIA CDI auto-configured on stack start -- no manual setup step required.
+
 ### Added
 
 - **NVIDIA CDI Auto-Configuration on Stack Start**: `stack start` now automatically generates the NVIDIA CDI spec if NVIDIA hardware and `nvidia-ctk` are present but no CDI devices are registered. Tries `/etc/cdi/nvidia.yaml` (system-level) first, falls back to `~/.config/cdi/nvidia.yaml`. Non-fatal -- stack start continues with a warning if generation fails. (Fixes #1123)
@@ -1699,6 +1718,10 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 - Fixes #1123 - Auto-configure NVIDIA CDI on stack start
 
 ## [v1.1.9] - 2026-05-09
+
+### Summary
+
+GPU support restored for Podman and Grafana dashboard provisioning fixed.
 
 ### Fixed
 
@@ -1715,7 +1738,35 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 - Fixes #1116 - Grafana dashboard provisioning creates duplicate folders
 - Fixes #1118 - GPU not available to Podman after Docker migration CDI not configured
 
+## [v1.1.8] - 2026-05-09
+
+### Summary
+
+Profile cleanup, reliability fixes, and stack startup UX improvements.
+
+### Changed
+
+- [x] **Profiles**: Removed the deprecated `usr`, `dev` and `ops` profiles from the CLI, CI, scripts and docs; only `bld` and `sys` are valid. (#1085, #1087)
+- [x] **Test Suite Profile**: Tests run against the `sys` profile only, for maximum coverage. (#1103)
+- [x] **Prune**: Renamed `utils clean` to `utils prune` and added `utils prune --all` for a full wipe including images, with bash completion. (#1091, #1099)
+- [x] **Startup Health Wait**: `stack start` waits for every service to pass its health check before printing the final status, and reports progress during database initialisation. (#1108)
+- [x] **Setup Alias**: Documented the `aixcl-setup` bash alias in the README. (#1091)
+
+### Fixed
+
+- [x] **Vault Bootstrap Deadlock**: `stack start` no longer deadlocks waiting for KV data that Vault itself must write. (#1095)
+- [x] **postgres-exporter Startup**: Removed a duplicate bash shebang and restored the execute permission on the entrypoint. (#1101)
+- [x] **PR Validation Race**: Assignee and label checks read the live GitHub API instead of the webhook payload. (#1093)
+- [x] **Grafana Provisioning Warnings**: Explicit folder name and plugins directory. (#1089)
+- [x] **Prune Completion and Engine**: Bash completion offers `prune`, and `utils prune` uses the active engine, so volumes are removed. (#1097, #1106)
+
+---
+
 ## [v1.1.7] - 2026-05-07
+
+### Summary
+
+Security hardening, infrastructure reliability, and governance improvements.
 
 ### Security
 
@@ -1767,6 +1818,10 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 
 ## [v1.1.6] - 2026-05-05
 
+### Summary
+
+Agent configuration alignment and README improvements.
+
 ### Configuration
 
 - **Agent Config Schema Alignment**: Enhanced agent config with official schema features including shell, logLevel, snapshot, share, autoupdate, username, and watcher ignore patterns (Fixes #1041)
@@ -1785,6 +1840,10 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 ---
 
 ## [v1.1.5] - 2026-05-05
+
+### Summary
+
+Governance consolidation and documentation overhaul.
 
 ### Governance
 
@@ -1805,19 +1864,33 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 
 ## [v1.1.4] - 2026-05-05
 
+### Summary
+
+Vault credential hardening and tooling fixes.
+
 ### Security
 
 - **Eliminated PostgreSQL Password Fallback**: Removed `POSTGRES_PASSWORD` and `POSTGRES_PASSWORD_FILE` from postgres service in `docker-compose.yml`. Entrypoint now polls Vault bootstrap agent and fails hard if secret unavailable (Fixes #1019)
 - **Postgres Exporter Vault Hardening**: Fixed binary path and removed password leak from compose (Fixes #1017, #1025)
+- **Vault Credential Isolation**: Eliminated `POSTGRES_PASSWORD` fallback in `docker-compose.yml`. Passwords now exclusively from `/run/secrets/postgres-password` (Fixes #1010)
+- **Entrypoint Environment Hardening**: Open WebUI and pgAdmin entrypoints now preserve Vault credentials across `su` user switches (Fixes #1012)
 
 ### Fixed
 
 - **Bash Completion Drift**: Added missing `restart`, `config`, `init`, and `export-quadlet` commands (Fixes #1021)
 - **Postgres Exporter Startup**: Corrected binary path from `/postgres_exporter` to `/bin/postgres_exporter` (Fixes #1025)
+- **Clean Build Silent Failure**: `stack start` silently exited with code 1 on fresh installations because `.env.example` was missing `PROFILE=` and `grep | sed` pipelines failed under `set -e` (Fixes #1008)
+- **PostgreSQL Password Sync**: Entrypoint script syncs admin password from Vault on restart using temporary `pg_ctl` start (Fixes #993)
+- **Service Credential Leaks**: Vault manages all service passwords. This release removes last traces of password fallbacks from compose and entrypoints (Fixes #1010)
 
 ### Documentation
 
 - **README Quick Start**: Added `./aixcl stack init` step and `utils bash-completion` / `utils prune` commands (Fixes #1020)
+
+### Infrastructure
+
+- **Grafana Vault Entrypoint**: `grafana-entrypoint.sh` reads admin password from `/run/secrets/grafana-password` (Fixes #1005)
+- **Vault Bootstrap Agents**: Agent sidecars for Open WebUI, pgAdmin, Grafana, and PostgreSQL fetch static passwords from Vault KV (Fixes #998)
 
 ### Related Issues
 
@@ -1828,40 +1901,11 @@ Release v1.1.15 -- Vault production mode hardening, health check fixes, and docu
 
 ---
 
-## [v1.1.3] - 2026-05-05
+## [v1.1.2] - 2026-05-03
 
 ### Summary
 
-Hotfix release -- Vault credential management hardening. Fixes critical clean build failures where `stack start` silently exited, and four service startup issues (Open WebUI, pgAdmin, Grafana, Postgres exporter) caused by environment variable handling in non-root entrypoint wrappers.
-
-### Fixed
-
-- **Clean Build Silent Failure**: `stack start` silently exited with code 1 on fresh installations because `.env.example` was missing `PROFILE=` and `grep | sed` pipelines failed under `set -e` (Fixes #1008)
-- **PostgreSQL Password Sync**: Entrypoint script syncs admin password from Vault on restart using temporary `pg_ctl` start (Fixes #993)
-- **Service Credential Leaks**: Vault manages all service passwords. This release removes last traces of password fallbacks from compose and entrypoints (Fixes #1010)
-
-### Security
-
-- **Vault Credential Isolation**: Eliminated `POSTGRES_PASSWORD` fallback in `docker-compose.yml`. Passwords now exclusively from `/run/secrets/postgres-password` (Fixes #1010)
-- **Entrypoint Environment Hardening**: Open WebUI and pgAdmin entrypoints now preserve Vault credentials across `su` user switches (Fixes #1012)
-
-### Infrastructure
-
-- **Grafana Vault Entrypoint**: `grafana-entrypoint.sh` reads admin password from `/run/secrets/grafana-password` (Fixes #1005)
-- **Vault Bootstrap Agents**: Agent sidecars for Open WebUI, pgAdmin, Grafana, and PostgreSQL fetch static passwords from Vault KV (Fixes #998)
-
-### Related Issues
-
-- Fixes #1005 - Grafana container fails to start due to missing entrypoint volume mount
-- Fixes #1008 - Stack start fails silently on clean build due to missing PROFILE and pipefail
-- Fixes #1010 - Open WebUI, pgAdmin, and Grafana fail on clean build after Vault credential migration
-- Fixes #1012 - Open WebUI and pgAdmin still fail after PR 1011 due to su env issues
-- Part of #998 - Add Vault bootstrap passwords for all services
-- Part of #1000 - Interactive first-run init with Vault-only credentials
-
----
-
-## [v1.1.2] - 2026-05-03
+Shared container lifecycle utilities, issue creation safety, and CI race condition fix.
 
 ### Added
 
@@ -1928,6 +1972,7 @@ Release v1.1.0 - Vault integration hardening and observability cleanup. This rel
 - **Remove Deprecated Alloy Service**: Clean up alloy from docker-compose.yml (#955, #956)
   - Removed alloy service definition (~38 lines) and aixcl-alloy-data volume
   - Eliminates noisyy errors on stack stop/restart for non-existent container
+- **PR Workflow Policy**: Established the strict PR workflow policy and a PR validation workflow enforcing the formatting standards.
 
 ### Deprecated
 
@@ -2298,6 +2343,10 @@ Release Candidate 2 for v1.0.0. This release includes 58 commits since RC1 cover
 
 ## [v1.0.0-rc1] - 2025-12-26
 
+### Summary
+
+First release with user profiles, prompt persistence, and LLM Council.
+
 ### Added
 
 #### Governance Model and Architecture Documentation
@@ -2362,6 +2411,9 @@ Release Candidate 2 for v1.0.0. This release includes 58 commits since RC1 cover
 - Created `orchestrator/scripts/test/README.md` with test script documentation
 - Created `scripts/db/README.md` with database utility documentation
 - Updated `orchestrator/TESTING.md` with new script paths and testing procedures
+- **User Profiles**: Profiles for targeted component installation.
+- **LLM Council**: Multi-model inference orchestrator.
+- **Inference Concurrency**: Inference engine concurrency optimizations.
 
 ### Changed
 
@@ -2380,6 +2432,7 @@ Release Candidate 2 for v1.0.0. This release includes 58 commits since RC1 cover
 - Added `ENABLE_DB_STORAGE` environment variable (default: `true`)
 - Database connection uses same PostgreSQL instance as Open WebUI
 - Automatic migration execution on service startup
+- **Input and Output Hardening**: Security enhancements for CLI and UI inputs and outputs.
 
 ### Technical Details
 

@@ -27,7 +27,7 @@ log_info()  { echo -e "${GREEN}[trace-llm-call]${NC} $1" >&2; }
 usage() {
     echo "Usage: $0 --app <name> --model <model> [--prompt <text>]" >&2
     echo "  --app     Application name (used for log file naming)" >&2
-    echo "  --model   Model identifier (e.g. qwen3.5:4b)" >&2
+    echo "  --model   Model identifier, as listed by ./aixcl models list" >&2
     echo "  --prompt  Prompt text; reads from stdin if omitted" >&2
     exit 1
 }

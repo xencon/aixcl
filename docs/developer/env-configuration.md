@@ -20,7 +20,7 @@ ENABLE_OLLAMA_API=true       # Enable Ollama-specific features
 ```
 
 **Model Management**:
-- Add models: `./aixcl models add qwen3.5:4b` (the sys profile pulls its `DEFAULT_MODEL` on first `stack start`)
+- Add models: `./aixcl models add <model>`. The stack never downloads a model on its own; the README recommends `qwen3.5:4b`, the model verified in the maintainer test environment
 - Add Hugging Face models: `./aixcl models add hf.co/<user>/<repo>` (Ollama supports GGUF repos)
 - List models: `./aixcl models list`
 - Ollama handles model storage internally

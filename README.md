@@ -17,6 +17,20 @@ Run Large Language Models locally with HashiCorp Vault, GPG-signed commits, and 
 | **Disk** | 32 GB | 128+ GB for multiple models |
 | **OS** | Linux | Ubuntu 22.04+ tested |
 
+### Maintainer Test Environment
+
+The maintainer tests AIXCL in this environment. The model recommended in
+[Step 6](#step-6-test-inference-hello-world) was verified here.
+
+| Component | Value |
+|-----------|-------|
+| **OS** | Ubuntu 24.04 LTS on WSL2 (Linux kernel 6.18) |
+| **Container Engine** | Podman 4.9.3 (rootless), podman-compose 1.0.6 |
+| **CPU / RAM** | 16 cores / 48 GB |
+| **GPU** | NVIDIA GeForce RTX 4060 Laptop, 8 GB VRAM |
+| **Inference Engine** | Ollama 0.40.22 |
+| **Model verified** | `qwen3.5:4b`: all layers on the GPU at 32K context, about 72 tokens/s, structured tool calls |
+
 ---
 
 ## Quick Start
@@ -159,9 +173,11 @@ Check status:
 
 ### Step 6: Test Inference (Hello World)
 
-With the sys profile, the first `stack start` pulls the default model,
-`qwen3.5:4b` (set by `DEFAULT_MODEL` in `config/profiles/sys.env`). With bld,
-or to add it by hand:
+The stack starts with no model installed. Choosing and downloading a model
+is up to you. The recommended model is `qwen3.5:4b`, an official Ollama
+library model (Apache 2.0). In the
+[Maintainer Test Environment](#maintainer-test-environment) it runs fully on
+the 8 GB GPU at the platform's 32K context and returns structured tool calls.
 
 ```bash
 ./aixcl models add qwen3.5:4b
