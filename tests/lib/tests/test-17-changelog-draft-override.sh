@@ -24,7 +24,6 @@ assert_equals() {
 
 if ! command -v git-cliff > /dev/null 2>&1; then
     log_test_skip "git-cliff not installed"
-    exit 0
 fi
 
 WORK="$(mktemp -d)"
