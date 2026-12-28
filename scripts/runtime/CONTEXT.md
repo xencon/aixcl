@@ -11,7 +11,6 @@ via volume mounts defined in `services/docker-compose.yml`.
 | `ollama-entrypoint.sh` | `ollama` | Sets permissions, switches to ubuntu user, starts Ollama. |
 | `grafana-entrypoint.sh` | `grafana` | First start: waits for the Vault admin password, then starts Grafana. Restart: starts directly. |
 | `openwebui-entrypoint.sh` | `openwebui` | Standard OpenWebUI startup. |
-| `openwebui-vault-entrypoint.sh` | `openwebui` (vault profile) | Fetches credentials from Vault before starting OpenWebUI. |
 | `pgadmin-entrypoint.sh` | `pgadmin` | Configures pgAdmin servers.json, starts pgAdmin. |
 | `postgres-exporter-entrypoint.sh` | `postgres-exporter` | Waits for postgres, starts exporter. |
 | `postgres-secret-entrypoint.sh` | `postgres` | Loads the Vault-generated admin password and syncs it into existing data on every start. |
@@ -56,5 +55,4 @@ For entrypoints doing privileged filesystem work under `cap_drop`:
 ## Cross-References
 
 - `services/docker-compose.yml` -- volume mounts and `entrypoint:` references
-- `scripts/vault/vault-agent-openwebui.sh` -- called by openwebui-vault-entrypoint.sh
 - `docs/developer/adding-services.md` -- guide for adding a new service with entrypoint

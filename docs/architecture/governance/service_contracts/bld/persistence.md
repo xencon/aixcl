@@ -7,7 +7,7 @@
 Provides PostgreSQL database storage for runtime data (Open WebUI conversations) and operational data. Includes pgAdmin for database administration.
 
 ## Depends On
-- Vault (database credentials are rendered by `vault-agent-postgres` into the shared secrets volume)
+- Vault (the one-shot `vault-agent-*-bootstrap` agents write service passwords into the shared secrets volume)
 
 ## Consumed By
 - Open WebUI (conversation storage)

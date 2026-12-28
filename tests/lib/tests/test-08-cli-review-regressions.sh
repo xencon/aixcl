@@ -149,8 +149,7 @@ check "unterminated block leaves the rest of .bashrc intact" \
 # Finding 17: a profile starts only its own services. Every compose
 # depends_on target of a profile service must itself be in the profile
 # (bld lacked vault-agent-grafana-bootstrap, which compose then started
-# behind the profile's back), and the directly-run Vault sidecars follow
-# the profile (bld must not get vault-agent-openwebui)
+# behind the profile's back)
 # ---------------------------------------------------------------------------
 for _p in bld sys; do
     _missing="$(get_profile_services_for_profile "$_p" | python3 -c '
@@ -167,9 +166,9 @@ print(" ".join(sorted(missing)))
     check "${_p}: every compose dependency is in the profile (missing: ${_missing:-none})" \
         [ -z "$_missing" ]
 done
-check "bld sidecars are vault-agent-postgres only" \
-    [ "$(_get_vault_sidecar_agents bld | tr '\n' ' ')" = "vault-agent-postgres " ]
-check "sys sidecars include vault-agent-openwebui" \
-    grep -qx vault-agent-openwebui < <(_get_vault_sidecar_agents sys)
+# The long-running credential sidecars were removed (#2252): consumers read
+# the one-shot bootstrap agents' files, so compose must not define them again
+check "no long-running vault-agent-postgres sidecar in compose" \
+    bash -c '! grep -qE "^  vault-agent-(postgres|openwebui):" "$1"' _ "${_REPO_DIR}/services/docker-compose.yml"
 
 log_test_pass "CLI review regressions covered"
