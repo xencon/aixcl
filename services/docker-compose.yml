@@ -539,7 +539,7 @@ services:
       retries: 3
 
   grafana:
-    image: docker.io/grafana/grafana:13.4.0
+    image: docker.io/grafana/grafana:13.4.1
     container_name: grafana
     pull_policy: missing
     cap_drop:
