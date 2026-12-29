@@ -15,7 +15,6 @@ log_test_start "test-postgres-password-resync"
 
 if ! command -v docker > /dev/null 2>&1; then
     log_test_skip "no container runtime (docker/podman shim) available"
-    exit 0
 fi
 
 IMAGE=$(awk '/^  postgres:/{f=1} f && /image:/{print $2; exit}' \

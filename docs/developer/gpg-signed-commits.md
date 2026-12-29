@@ -206,13 +206,14 @@ distinct identity, vault storage, and an audit trail -- a
 
 ## Release Tags
 
-Release tags are signed too. `./aixcl release tag` creates the tag with
+Release tags are signed too. `./aixcl release tag` (a candidate with `--rc`,
+the final with `promote`) creates the tag with
 `git tag -s` using `user.signingkey`, verifies it with `git tag -v`, and
 only then pushes it. Before any side effect it checks that signing cannot
 hang on a hidden prompt: on a terminal pinentry may prompt; without one
 (an agent session) the key must already be cached in gpg-agent, the same
 keyinfo check shown above. If the check fails, hand
-`./aixcl release tag` to the operator.
+the release command to the operator.
 
 Verify a release tag:
 
@@ -220,7 +221,9 @@ Verify a release tag:
 git tag -v v1.1.80
 ```
 
-Every release tag from v1.1.80 on is signed.
+Every release tag from v1.1.80 on is signed, and `release.yml` refuses to
+publish a tag that GitHub does not verify
+(see [enforcement-model.md](enforcement-model.md)).
 
 Published release tags are never moved, deleted or re-signed: git does not
 replace an existing tag on fetch, so clones that already have it would keep

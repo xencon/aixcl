@@ -75,11 +75,39 @@ log_test_fail() {
     echo "  $message"
 }
 
+# Skip contract (#2247). A test runs in a child process, so a skip must cross
+# the process boundary as an exit code: the runner records exit 77 as SKIP.
+#   log_test_skip <reason>   skip the WHOLE test; never returns (exits 77)
+#   log_check_skip <reason>  skip ONE check; the test keeps running
+TEST_SKIP_EXIT=77
+
 log_test_skip() {
     local reason="$1"
-    TESTS_SKIPPED=$((TESTS_SKIPPED + 1))
-    TEST_RESULTS+=("SKIP|$CURRENT_TEST|$reason|0")
     log_warn "Test skipped: $reason"
+    if [[ -n "${AIXCL_SKIP_REASON_FILE:-}" ]]; then
+        printf '%s\n' "$reason" > "$AIXCL_SKIP_REASON_FILE"
+    fi
+    exit "$TEST_SKIP_EXIT"
+}
+
+log_check_skip() {
+    local reason="$1"
+    log_warn "Check skipped: $reason"
+    if [[ -n "${AIXCL_CHECK_SKIP_FILE:-}" ]]; then
+        printf '%s\n' "$reason" >> "$AIXCL_CHECK_SKIP_FILE"
+    fi
+    return 0
+}
+
+# Runner side: count a child's whole-test skip (called from run-tests.sh)
+record_test_skip() {
+    local reason="$1"
+    local duration
+    duration=$(get_test_duration)
+    TESTS_SKIPPED=$((TESTS_SKIPPED + 1))
+    TEST_RESULTS+=("SKIP|$CURRENT_TEST|$reason|$duration")
+    log_warn "Test skipped ($duration)"
+    echo "  $reason"
 }
 
 get_test_duration() {
@@ -422,7 +450,7 @@ EOF
 }
 
 export -f log_info log_success log_error log_warn
-export -f log_test_start log_test_pass log_test_fail log_test_skip
+export -f log_test_start log_test_pass log_test_fail log_test_skip log_check_skip record_test_skip
 export -f assert_command_success assert_command_fail
 export -f assert_file_exists assert_file_contains
 export -f assert_string_contains assert_string_not_contains

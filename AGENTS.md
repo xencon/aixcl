@@ -296,6 +296,7 @@ precedence), internal tool output, human-authored content.
 
 - [DEVELOPMENT.md](DEVELOPMENT.md) -- Full workflow rules and templates
 - [docs/developer/development-workflow.md](docs/developer/development-workflow.md) -- Complete developer guide
+- [docs/developer/enforcement-model.md](docs/developer/enforcement-model.md) -- Release and governance enforcement model
 - [docs/architecture/governance/00_invariants.md](docs/architecture/governance/00_invariants.md) -- Platform invariants
 - [docs/architecture/governance/01_ai_guidance.md](docs/architecture/governance/01_ai_guidance.md) -- Agentic behavioral guidance
 - `.claude/rules/workflow.md` -- Workflow constraints for AI coding clients

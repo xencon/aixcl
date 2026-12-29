@@ -25,7 +25,6 @@ scripts/
 |   +-- grafana-entrypoint.sh
 |   +-- ollama-entrypoint.sh
 |   +-- openwebui-entrypoint.sh
-|   +-- openwebui-vault-entrypoint.sh
 |   +-- pgadmin-entrypoint.sh
 |   +-- postgres-exporter-entrypoint.sh
 |   `-- postgres-secret-entrypoint.sh
