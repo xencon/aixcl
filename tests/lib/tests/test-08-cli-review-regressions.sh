@@ -166,6 +166,20 @@ print(" ".join(sorted(missing)))
     check "${_p}: every compose dependency is in the profile (missing: ${_missing:-none})" \
         [ -z "$_missing" ]
 done
+# Every service a profile names must exist in compose: a stale name makes
+# `compose pull` and `up` fail with "no such service" (#2252, found by CI)
+for _p in bld sys; do
+    _unknown="$(get_profile_services_for_profile "$_p" | python3 -c '
+import sys, yaml
+profile = set(sys.stdin.read().split())
+with open(sys.argv[1]) as f:
+    services = set(yaml.safe_load(f)["services"])
+print(" ".join(sorted(profile - services)))
+' "${_REPO_DIR}/services/docker-compose.yml")"
+    check "${_p}: every profile service exists in compose (unknown: ${_unknown:-none})" \
+        [ -z "$_unknown" ]
+done
+
 # The long-running credential sidecars were removed (#2252): consumers read
 # the one-shot bootstrap agents' files, so compose must not define them again
 check "no long-running vault-agent-postgres sidecar in compose" \
