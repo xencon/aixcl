@@ -76,12 +76,19 @@ ALL_SERVICES=(
     "json-exporter"
     "loki"
     "vault"
-    "vault-agent-postgres"
-    "vault-agent-openwebui"
     "vault-agent-postgres-bootstrap"
     "vault-agent-openwebui-bootstrap"
     "vault-agent-pgadmin-bootstrap"
     "vault-agent-grafana-bootstrap"
+)
+
+# Containers that older versions started and compose no longer defines. They
+# are not services, but still count as AIXCL containers so an upgrade cleans
+# up the leftovers instead of leaving them running unmanaged (#2252).
+# shellcheck disable=SC2034  # read by _aixcl_filter_names in docker_utils.sh
+RETIRED_CONTAINERS=(
+    "vault-agent-postgres"
+    "vault-agent-openwebui"
 )
 
 # Function to validate service name

@@ -43,15 +43,56 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Releasing version: $VERSION"
 
+      - name: Require a GPG-signed tag verified by GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Release tag signing is enforced from v1.1.80 on (#2244). Older
+          # tags stay releasable (manual dispatch) through this exemption.
+          BASE="${VERSION%%-rc.*}"
+          OLDEST=$(printf 'v1.1.80\n%s\n' "$BASE" | sort -V | head -1)
+          if [ "$OLDEST" != "v1.1.80" ]; then
+            echo "Tag $VERSION predates signed release tags; signature not required"
+            exit 0
+          fi
+          OBJ_TYPE=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${VERSION}" --jq '.object.type')
+          if [ "$OBJ_TYPE" != "tag" ]; then
+            echo "::error::Tag $VERSION is lightweight (unsigned); release tags must be signed (git tag -s)"
+            exit 1
+          fi
+          TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${VERSION}" --jq '.object.sha')
+          VERIFIED=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.verification.verified')
+          REASON=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.verification.reason')
+          if [ "$VERIFIED" != "true" ]; then
+            echo "::error::Tag $VERSION is not verified by GitHub (reason: $REASON)"
+            exit 1
+          fi
+          echo "Tag $VERSION is signed and verified"
+
+      - name: Classify the release
+        id: kind
+        run: |
+          # A candidate (vX-rc.N) is a prerelease and never becomes latest
+          if [[ "${{ steps.version.outputs.version }}" == *-rc.* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Extract and transform changelog to release notes
         id: changelog
         run: |
           VERSION="${{ steps.version.outputs.version }}"
+          # A candidate (vX-rc.N) renders the CHANGELOG entry of vX
+          NOTES_VERSION="${VERSION%%-rc.*}"
 
-          # Determine previous tag for Full Changelog comparison
-          PREVIOUS_TAG=$(git describe --tags --abbrev=0 "${VERSION}"^ 2>/dev/null || echo "")
+          # Determine previous final tag for Full Changelog comparison
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 --exclude '*-rc.*' "${VERSION}"^ 2>/dev/null || echo "")
           if [ -z "$PREVIOUS_TAG" ]; then
-            PREVIOUS_TAG=$(git tag --sort=-creatordate | grep -v "^${VERSION}$" | head -1 || echo "")
+            PREVIOUS_TAG=$(git tag --sort=-creatordate | grep -v -- '-rc\.' | grep -v "^${VERSION}$" | head -1 || echo "")
           fi
           if [ -z "$PREVIOUS_TAG" ]; then
             PREVIOUS_TAG="previous"
@@ -61,7 +102,7 @@ jobs:
           # Render the CHANGELOG entry as release notes (.github/RELEASE_TEMPLATE.md).
           # The script carries every section -- none is dropped (#2255) -- and is
           # covered by the library test test-18-release-notes.
-          bash scripts/utils/release-notes.sh "$VERSION" "$PREVIOUS_TAG" CHANGELOG.md > /tmp/release-notes.md || true
+          bash scripts/utils/release-notes.sh "$NOTES_VERSION" "$PREVIOUS_TAG" CHANGELOG.md > /tmp/release-notes.md || true
 
           if [ -s /tmp/release-notes.md ] && grep -qE '^(#### |### Upgrade Notes)' /tmp/release-notes.md; then
             echo "Generated release notes for $VERSION"
@@ -86,12 +127,13 @@ jobs:
           fi
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ steps.version.outputs.version }}
           name: "AIXCL ${{ steps.version.outputs.version }}"
           body_path: /tmp/release-notes.md
           draft: false
-          prerelease: false
+          prerelease: ${{ steps.kind.outputs.prerelease }}
+          make_latest: ${{ steps.kind.outputs.latest }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -130,10 +130,15 @@ Feature Branch -> Dev -> Main
 
 4. **Release to `main` with `./aixcl release`:**
    ```bash
-   ./aixcl release prep    # release issue, branch, changelog draft
-   ./aixcl release tag     # signed tag, after the release PR merges to main
-   ./aixcl release finish  # main into dev, then fork branches and tags
+   ./aixcl release prep      # release issue, branch, changelog draft
+   ./aixcl release tag --rc  # signed vX-rc.N prerelease, after the release PR merges
+   ./aixcl release promote   # final signed vX on the candidate's commit, after testing
+   ./aixcl release finish    # main into dev, then fork branches and tags
    ```
+   `./aixcl release verify` is the pre-tag gate; `prep`, `tag` and `promote`
+   run it and stop on failure. The enforcement model, including what is
+   switched on now and what waits for more contributors, is in
+   `docs/developer/enforcement-model.md`.
    The release PR goes from the release branch that `prep` creates to
    `main`; do not open a hand-made `dev` to `main` PR. The full
    procedure, including the retrospective, changelog and announcement,
