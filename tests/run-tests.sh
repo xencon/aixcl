@@ -79,7 +79,7 @@ Categories:
     command      - CLI command validation tests
     workflow     - README Quick Start workflow test
     lib          - Pure shell library unit tests (no running stack required)
-    apps         - App layer API connectivity tests (skip gracefully if stack not running)
+    apps         - App layer API connectivity tests (reported as SKIP if stack not running)
 
 Notes:
     - Tests run sequentially and stop on first failure
@@ -104,7 +104,10 @@ discover_tests() {
             exit 1
         fi
     else
-        # Discover by category
+        # Discover by category. In a full run the apps tests need the stack
+        # up, so the stack-stop test (test-99) is held back until after them
+        # (#2248); workflow and lib tests then run against the stopped stack.
+        local stop_test=""
         if [[ -z "$CATEGORY" ]] || [[ "$CATEGORY" == "command" ]]; then
             for test in "${TEST_DIR}/command-tests"/test-*.sh; do
                 if [[ -f "$test" ]]; then
@@ -112,10 +115,22 @@ discover_tests() {
                         echo "Skipping slow test: $(basename "$test") (--quick mode)" >&2
                         continue
                     fi
+                    if [[ -z "$CATEGORY" ]] && [[ "$test" == *"test-99-stack-stop"* ]]; then
+                        stop_test="$test"
+                        continue
+                    fi
                     tests+=("$test")
                 fi
             done
         fi
+
+        if [[ -z "$CATEGORY" ]] || [[ "$CATEGORY" == "apps" ]]; then
+            for test in "${TEST_DIR}/apps"/test-*.sh; do
+                [[ -f "$test" ]] && tests+=("$test")
+            done
+        fi
+
+        [[ -n "$stop_test" ]] && tests+=("$stop_test")
 
         if [[ -z "$CATEGORY" ]] || [[ "$CATEGORY" == "workflow" ]]; then
             for test in "${TEST_DIR}/workflow-tests"/test-*.sh; do
@@ -125,12 +140,6 @@ discover_tests() {
 
         if [[ -z "$CATEGORY" ]] || [[ "$CATEGORY" == "lib" ]]; then
             for test in "${TEST_DIR}/lib/tests"/test-*.sh; do
-                [[ -f "$test" ]] && tests+=("$test")
-            done
-        fi
-
-        if [[ -z "$CATEGORY" ]] || [[ "$CATEGORY" == "apps" ]]; then
-            for test in "${TEST_DIR}/apps"/test-*.sh; do
                 [[ -f "$test" ]] && tests+=("$test")
             done
         fi
@@ -147,12 +156,31 @@ run_test() {
 
     log_test_start "$test_name"
 
-    # Execute the test
-    if bash "$test_file" 2>&1; then
-        log_test_pass "All assertions passed"
+    # Execute the test. Exit 77 is a skip, any other non-zero exit a failure
+    # (skip contract, tests/README.md). Reasons come back through temp files
+    # because the test runs in a child process.
+    local skip_file check_skip_file exit_code=0
+    skip_file=$(mktemp)
+    check_skip_file=$(mktemp)
+    AIXCL_SKIP_REASON_FILE="$skip_file" AIXCL_CHECK_SKIP_FILE="$check_skip_file" \
+        bash "$test_file" 2>&1 || exit_code=$?
+
+    local reason="" notes=""
+    reason=$(head -n 1 "$skip_file")
+    notes=$(paste -sd ';' "$check_skip_file")
+    rm -f "$skip_file" "$check_skip_file"
+
+    if [[ $exit_code -eq 0 ]]; then
+        if [[ -n "$notes" ]]; then
+            log_test_pass "All assertions passed; checks skipped: ${notes}"
+        else
+            log_test_pass "All assertions passed"
+        fi
+        return 0
+    elif [[ $exit_code -eq $TEST_SKIP_EXIT ]]; then
+        record_test_skip "${reason:-no reason given}"
         return 0
     else
-        local exit_code=$?
         log_test_fail "Test exited with code $exit_code"
         return $exit_code
     fi

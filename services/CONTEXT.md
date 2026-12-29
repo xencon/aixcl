@@ -25,6 +25,12 @@ See `docs/architecture/governance/00_invariants.md` section 7 and
 intentional one-shot design. Do NOT change to `unless-stopped`.
 See `docs/architecture/decisions/002-one-shot-bootstrap.md`.
 
+**json-exporter exits with code 2 on `stack stop`.** This is the upstream
+exporter's behaviour, not a failure: v0.8.0 ends on SIGTERM without logging
+a shutdown line and returns 2 (reproduced with the image run alone, stopped
+with SIGTERM). Every other service exits 0 or 143. Do not "fix" it with a
+`stop_signal` change; treat exit 2 from this one service as a clean stop.
+
 ## Validate Before Committing
 
 ```bash
@@ -59,7 +65,7 @@ Also read: `docs/developer/adding-services.md`
 ## Cross-References
 
 - `scripts/runtime/` -- entrypoint scripts mounted into containers
-- `scripts/vault/` -- bootstrap and long-lived agent scripts run by vault-agent-* containers
+- `scripts/vault/` -- bootstrap scripts run by the vault-agent-*-bootstrap containers
 - `lib/cli/profile.sh` -- determines which services the CLI starts
 - `config/profiles/` -- profile env files
 - `docs/architecture/governance/02_profiles.md` -- profile invariants

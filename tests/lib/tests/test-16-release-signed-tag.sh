@@ -27,7 +27,6 @@ assert_equals() {
 
 if ! command -v gpg > /dev/null 2>&1 || ! command -v gpg-connect-agent > /dev/null 2>&1; then
     log_test_skip "gpg not installed"
-    exit 0
 fi
 
 WORK="$(mktemp -d)"
