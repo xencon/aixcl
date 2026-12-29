@@ -960,9 +960,8 @@ main() {
     enable_kv_engine || return 1
     init_bootstrap_passwords || return 1
 
-    # Database secrets engine: provides dynamic Postgres credentials to
-    # vault-agent-postgres / vault-agent-openwebui (and by extension Open
-    # WebUI, pgAdmin, Grafana). Skip gracefully if Postgres isn't part of
+    # Database secrets engine: provides dynamic Postgres credentials on
+    # demand (`aixcl vault credentials`). Skip gracefully if Postgres isn't part of
     # this deployment -- runtime core must stay usable without it.
     #
     # A mass `compose up -d` of many services can leave the postgres

@@ -4,7 +4,7 @@
 # Usage: tests/lib/check-profile-containers.sh <profile> [--since <epoch>]
 #
 # Only AIXCL containers are judged: a container counts as AIXCL when its name
-# is a service of any profile, so unrelated containers on the host are
+# is a service of any profile or a retired AIXCL container, so unrelated containers on the host are
 # ignored. Stopped containers count too, because the one-shot Vault bootstrap
 # agents exit after running. With --since, only containers started at or
 # after that Unix time count, so leftovers from an earlier run of another
@@ -17,6 +17,8 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=/dev/null
 source "${REPO_DIR}/lib/cli/profile.sh"
+# shellcheck source=/dev/null
+source "${REPO_DIR}/lib/core/common.sh"
 
 usage() {
     echo "Usage: $0 <profile> [--since <epoch>]   (profile: ${VALID_PROFILES[*]})" >&2
@@ -36,6 +38,9 @@ all_services=""
 for p in "${VALID_PROFILES[@]}"; do
     all_services+=" $(get_profile_services_for_profile "$p")"
 done
+# Retired containers (removed from compose, possibly left over from an older
+# version) belong to no profile, so they count as extra wherever they exist
+all_services+=" ${RETIRED_CONTAINERS[*]}"
 all_services=$(tr ' ' '\n' <<< "$all_services" | sed '/^$/d' | LC_ALL=C sort -u)
 profile_services=$(get_profile_services_for_profile "$profile" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort -u)
 outside_profile=$(LC_ALL=C comm -23 <(printf '%s\n' "$all_services") <(printf '%s\n' "$profile_services"))

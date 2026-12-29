@@ -263,6 +263,7 @@ _aixcl_filter_names() {
         [ "$svc" = "engine" ] && continue
         names+=("$svc")
     done
+    names+=("${RETIRED_CONTAINERS[@]}")
     local alternation
     alternation=$(IFS='|'; echo "${names[*]}")
     grep -E "$(aixcl_container_name_regex "$alternation")" || true

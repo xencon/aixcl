@@ -19,8 +19,7 @@ API_BASE="http://${INFERENCE_HOST}:${INFERENCE_PORT}"
 if ! curl -sf --max-time 3 "${API_BASE}" > /dev/null 2>&1; then
     log_info "Inference API not reachable at ${API_BASE} -- stack may not be running"
     log_info "Start the stack with: ./aixcl stack start --profile sys"
-    log_info "SKIP: test-inference-api (stack not running)"
-    exit 0
+    log_test_skip "inference API not reachable at ${API_BASE} (stack not running)"
 fi
 
 # Test: models endpoint responds
@@ -38,7 +37,7 @@ MODEL_COUNT=$(curl -sf --max-time 5 "${API_BASE}/v1/models" \
     | grep -o '"id"' | wc -l | tr -d ' ')
 if [ "${MODEL_COUNT}" -eq 0 ]; then
     log_info "No models loaded. Pull one with: ./aixcl models add <model-name>"
-    log_info "SKIP: chat completion test (no models loaded)"
+    log_check_skip "chat completion (no models loaded)"
 else
     # Test: chat completion endpoint accepts a request
     FIRST_MODEL=$(curl -sf --max-time 5 "${API_BASE}/v1/models" \
