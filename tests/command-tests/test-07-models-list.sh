@@ -20,7 +20,7 @@ else
     if "${SCRIPT_DIR}/aixcl" models list --help > /dev/null 2>&1 || true; then
         log_success "Models list command available"
     fi
-    # Skip the actual models list test since container is not running
+    # The actual models list test needs the running container
     log_test_skip "Stack not running - models list requires running container"
 fi
 

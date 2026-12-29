@@ -6,9 +6,12 @@
 # points and prints the exact next command. Who may commit and merge is set
 # by policy (docs/developer/gpg-signed-commits.md, .claude/skills/release).
 #
-#   prep    verify preconditions, draft changelog, create issue + branch
-#   tag     create the signed tag on upstream main and verify publication
-#   finish  sync main back into dev and the fork (branches and tags),
+#   prep     verify preconditions, draft changelog, create issue + branch
+#   verify   run the pre-tag gate (also run by prep, tag and promote)
+#   tag      --rc: signed vX-rc.N prerelease on upstream main; plain: the
+#            final signed tag, refused unless a candidate is on the same commit
+#   promote  signed final vX on the exact commit of the newest candidate
+#   finish   sync main back into dev and the fork (branches and tags),
 #           close issues, clean up branches
 #   status  show where the current release cycle stands
 
@@ -16,11 +19,17 @@
 RELEASE_UPSTREAM_REPO="${AIXCL_UPSTREAM_REPO:-xencon/aixcl}"
 
 _release_usage() {
-    echo "Usage: $0 release {prep|tag|finish|status}"
+    echo "Usage: $0 release {prep|verify|tag|promote|finish|status}"
     echo "  prep     Preconditions, changelog draft, release issue and branch (stops before the signed commit)"
-    echo "  tag      Tag merged release on upstream main, verify GitHub release published"
+    echo "  verify   Pre-tag gate: signing, clean tree, changelog coverage, CI, main merge, fork tags"
+    echo "  tag      Signed tag on upstream main. --rc publishes a vX-rc.N prerelease; without --rc the"
+    echo "           final tag needs a candidate on the same commit (--no-rc skips that, with a warning)"
+    echo "  promote  Signed final tag on the exact commit of the newest candidate, then publish"
     echo "  finish   Sync main into dev, close issues, delete release branch, sync fork"
-    echo "  status   Show current release cycle state"
+    echo "  status   Show current release cycle state (including candidates)"
+    echo "Options (prep, verify, tag, promote): --skip-verify <check> bypasses one named verify check,"
+    echo "  prints a warning and records the bypass on the release issue. Repeatable."
+    echo "Checks: signing clean-tree changelog ci main-merge fork-tags"
 }
 
 _release_require_gh() {
@@ -30,10 +39,33 @@ _release_require_gh() {
     fi
 }
 
+# Final release tags only (vN.N.N), newest first. Release candidates
+# (vN.N.N-rc.N) are disposable and never count as the current version.
+_release_final_tags() {
+    git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true
+}
+
+# Candidate tags for a version, oldest first (rc.2 sorts before rc.10)
+_release_rc_tags() {
+    git tag --list "${1}-rc.*" --sort=version:refname | grep -E -- '-rc\.[0-9]+$' || true
+}
+
+# Candidate tag of a version that points at the given commit (newest wins)
+_release_rc_on_commit() {
+    local version="$1" commit="$2" tag found=""
+    while IFS= read -r tag; do
+        [ -n "$tag" ] || continue
+        if [ "$(git rev-list -n 1 "$tag" 2>/dev/null)" = "$commit" ]; then
+            found="$tag"
+        fi
+    done < <(_release_rc_tags "$version")
+    [ -n "$found" ] && echo "$found"
+}
+
 # Compute current and next version from upstream tags
 _release_versions() {
     git fetch --tags upstream > /dev/null 2>&1 || git fetch --tags origin > /dev/null 2>&1 || true
-    RELEASE_CURRENT=$(git tag --sort=-v:refname | head -1)
+    RELEASE_CURRENT=$(_release_final_tags | head -1)
     local patch="${RELEASE_CURRENT#v1.1.}"
     if [[ -z "$RELEASE_CURRENT" ]] || [[ ! "$patch" =~ ^[0-9]+$ ]]; then
         echo "[ ] Error: could not determine current version from tags (got '$RELEASE_CURRENT')"
@@ -46,9 +78,192 @@ _release_assignee() {
     gh api user --jq '.login' 2>/dev/null || echo "${GITHUB_USER:-}"
 }
 
+# --- Pre-tag verify gate -----------------------------------------------------
+# Each check prints a one-line reason on failure and returns non-zero.
+
+_release_verify_signing() { _release_signing_ready; }
+
+_release_verify_clean_tree() {
+    if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+        echo "working tree has uncommitted changes"
+        return 1
+    fi
+}
+
+# Print the non-merge commits in <range> that the changelog entry in <file>
+# does not mention, one "<short-hash> <subject>" per line. A commit is covered
+# when the entry holds its subject or any issue/PR number from its message.
+# The changelog commit itself is exempt.
+_release_changelog_gaps() {
+    local range="$1" file="$2" entry hash subject refs ref covered
+    entry=$(awk -v v="$RELEASE_NEXT" '
+        $0 ~ "^## \\[" v "\\]" { on = 1; next }
+        on && /^## \[/ { exit }
+        on { print }
+    ' "$file")
+    while IFS=$'\t' read -r hash subject; do
+        [ -n "$hash" ] || continue
+        case "$subject" in "chore: update changelog"*) continue ;; esac
+        covered=0
+        if grep -qF -- "$subject" <<< "$entry"; then
+            covered=1
+        else
+            refs=$(git show -s --format=%B "$hash" | grep -oE '#[0-9]+' | sort -u || true)
+            for ref in $refs; do
+                if grep -qE -- "${ref}([^0-9]|$)" <<< "$entry"; then
+                    covered=1
+                    break
+                fi
+            done
+        fi
+        [ "$covered" -eq 1 ] || echo "${hash:0:8} ${subject}"
+    done < <(git log --no-merges --format='%H%x09%s' "$range")
+}
+
+_release_verify_changelog() {
+    local tmp gaps count
+    tmp=$(mktemp)
+    if ! git show upstream/main:CHANGELOG.md > "$tmp" 2>/dev/null; then
+        rm -f "$tmp"
+        echo "cannot read CHANGELOG.md on upstream/main"
+        return 1
+    fi
+    gaps=$(_release_changelog_gaps "${RELEASE_CURRENT}..upstream/main" "$tmp")
+    rm -f "$tmp"
+    if [ -n "$gaps" ]; then
+        count=$(printf '%s\n' "$gaps" | wc -l | tr -d ' ')
+        echo "${count} commit(s) since ${RELEASE_CURRENT} missing from the ${RELEASE_NEXT} entry:"
+        printf '%s\n' "$gaps" | head -10 | sed 's/^/      /'
+        return 1
+    fi
+}
+
+_release_verify_ci() {
+    local sha total bad
+    sha=$(git rev-parse upstream/main 2>/dev/null) || { echo "cannot resolve upstream/main"; return 1; }
+    total=$(gh api "repos/${RELEASE_UPSTREAM_REPO}/commits/${sha}/check-runs" --jq '.total_count' 2>/dev/null) || {
+        echo "cannot read check runs for ${sha:0:8}"
+        return 1
+    }
+    if [ "${total:-0}" -eq 0 ]; then
+        echo "no CI check runs on main ${sha:0:8}"
+        return 1
+    fi
+    bad=$(gh api "repos/${RELEASE_UPSTREAM_REPO}/commits/${sha}/check-runs" --paginate \
+        --jq '.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name' 2>/dev/null)
+    if [ -n "$bad" ]; then
+        echo "CI not green on main ${sha:0:8}:"
+        printf '%s\n' "$bad" | sort -u | head -10 | sed 's/^/      /'
+        return 1
+    fi
+}
+
+_release_verify_main_merge() {
+    # process substitution: grep -q closing early must not SIGPIPE git under pipefail
+    if ! grep -q "^## \[${RELEASE_NEXT}\]" < <(git show upstream/main:CHANGELOG.md 2>/dev/null); then
+        echo "upstream/main has no ${RELEASE_NEXT} changelog entry (release PR not merged?)"
+        return 1
+    fi
+}
+
+_release_verify_fork_tags() {
+    local up fork missing
+    up=$(git ls-remote --tags --refs upstream 2>/dev/null) || { echo "cannot list upstream tags"; return 1; }
+    fork=$(git ls-remote --tags --refs origin 2>/dev/null) || { echo "cannot list fork tags"; return 1; }
+    missing=$(comm -23 \
+        <(printf '%s\n' "$up" | awk 'NF {print $2}' | sort) \
+        <(printf '%s\n' "$fork" | awk 'NF {print $2}' | sort))
+    if [ -n "$missing" ]; then
+        echo "$(printf '%s\n' "$missing" | wc -l | tr -d ' ') upstream tag(s) missing on the fork (git push origin --tags)"
+        return 1
+    fi
+}
+
+# Record a bypassed check on the release issue (best effort)
+_release_record_bypass() {
+    local check="$1" reason="$2" issue
+    issue=$(gh issue list --repo "$RELEASE_UPSTREAM_REPO" --state all \
+        --search "[TASK] Release ${RELEASE_NEXT} in:title" --json number,title \
+        --jq "[.[] | select(.title == \"[TASK] Release ${RELEASE_NEXT}\")][0].number" 2>/dev/null || true)
+    if [ -n "$issue" ] && [ "$issue" != "null" ]; then
+        gh issue comment "$issue" --repo "$RELEASE_UPSTREAM_REPO" \
+            --body "$(printf 'Release verify check %s was bypassed with --skip-verify.\n\nFailure at the time: %s' "$check" "$reason")" \
+            > /dev/null 2>&1 \
+            && echo "      bypass recorded on release issue #${issue}" \
+            || echo "      could not record the bypass on release issue #${issue}"
+    else
+        echo "      no release issue found to record the bypass"
+    fi
+}
+
+# Run the gate for a phase (prep or tag). Remaining arguments name checks to
+# bypass. Returns 1 when any un-bypassed check fails.
+_release_verify() {
+    local phase="$1"
+    shift
+    local skips=" $* " check checks msg failed=0
+    case "$phase" in
+        prep) checks="signing clean-tree fork-tags" ;;
+        *)    checks="signing clean-tree changelog ci main-merge fork-tags" ;;
+    esac
+    git fetch upstream main dev > /dev/null 2>&1 || true
+    echo "Release verify (${phase}):"
+    for check in $checks; do
+        if msg=$("_release_verify_${check//-/_}" 2>&1); then
+            echo "[x] ${check}"
+        elif [[ "$skips" == *" ${check} "* ]]; then
+            echo "[!] ${check} failed but bypassed (--skip-verify): ${msg}"
+            _release_record_bypass "$check" "$msg"
+        else
+            echo "[ ] ${check}: ${msg}"
+            failed=1
+        fi
+    done
+    if [ "$failed" -ne 0 ]; then
+        echo ""
+        echo "[ ] Release verify failed -- fix the above, or bypass one check with: --skip-verify <check>"
+        return 1
+    fi
+    echo "[x] Release verify passed"
+}
+
+# Split "--skip-verify <check>" pairs out of the arguments. Sets
+# RELEASE_SKIPS (checks to bypass) and RELEASE_ARGS (everything else).
+_release_parse_skips() {
+    RELEASE_SKIPS=()
+    RELEASE_ARGS=()
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --skip-verify)
+                if [ -z "${2:-}" ]; then
+                    echo "[ ] Error: --skip-verify needs a check name"
+                    return 1
+                fi
+                local all_checks=" signing clean-tree changelog ci main-merge fork-tags "
+                case "$all_checks" in
+                    *" $2 "*) RELEASE_SKIPS+=("$2") ;;
+                    *) echo "[ ] Error: unknown verify check '$2'"; return 1 ;;
+                esac
+                shift 2
+                ;;
+            *) RELEASE_ARGS+=("$1"); shift ;;
+        esac
+    done
+}
+
+_release_verify_cmd() {
+    _release_require_gh || return 1
+    _release_versions || return 1
+    _release_parse_skips "$@" || return 1
+    _release_verify tag "${RELEASE_SKIPS[@]}"
+}
+
 _release_prep() {
     _release_require_gh || return 1
     _release_versions || return 1
+    _release_parse_skips "$@" || return 1
+    _release_verify prep "${RELEASE_SKIPS[@]}" || return 1
+    echo ""
 
     echo "Release prep: ${RELEASE_CURRENT} -> ${RELEASE_NEXT}"
     echo ""
@@ -186,47 +401,33 @@ _release_create_signed_tag() {
     return 0
 }
 
-_release_tag() {
-    _release_require_gh || return 1
-    _release_versions || return 1
-    _release_signing_ready || return 1
-
-    # After the release PR merges, the changelog on upstream main carries the
-    # next version while the tag does not exist yet.
-    if git rev-parse -q --verify "refs/tags/${RELEASE_NEXT}" > /dev/null; then
-        echo "[ ] Error: tag ${RELEASE_NEXT} already exists"
+# Push <tag> (created signed on the current main) to upstream and wait for
+# the release workflow to publish it. A candidate must publish as a
+# prerelease, a final as a normal release.
+_release_publish_tag() {
+    local tag="$1" kind="$2" want_pre=false
+    [ "$kind" = "rc" ] && want_pre=true
+    _release_create_signed_tag "$tag" || return 1
+    if ! git push upstream "$tag"; then
+        echo "[ ] Error: could not push tag ${tag} to upstream"
+        echo "   Retry: git push upstream ${tag}"
         return 1
     fi
-
-    git checkout main > /dev/null 2>&1
-    git pull upstream main --ff-only > /dev/null 2>&1 || {
-        echo "[ ] Error: could not fast-forward main from upstream"
-        return 1
-    }
-
-    if ! grep -q "^## \[${RELEASE_NEXT}\]" "${SCRIPT_DIR}/CHANGELOG.md"; then
-        echo "[ ] Error: CHANGELOG.md on main has no ${RELEASE_NEXT} entry"
-        echo "   Has the release PR been merged?"
-        return 1
-    fi
-    echo "[x] main is at the ${RELEASE_NEXT} release merge"
-
-    _release_create_signed_tag "$RELEASE_NEXT" || return 1
-    if ! git push upstream "$RELEASE_NEXT"; then
-        echo "[ ] Error: could not push tag ${RELEASE_NEXT} to upstream"
-        echo "   Retry: git push upstream ${RELEASE_NEXT}"
-        return 1
-    fi
-    echo "[x] Tag ${RELEASE_NEXT} pushed to upstream"
+    echo "[x] Tag ${tag} pushed to upstream"
 
     echo "Waiting for release workflow to publish..."
     local waited=0
     while [ "$waited" -lt 300 ]; do
-        if gh release view "$RELEASE_NEXT" --repo "$RELEASE_UPSTREAM_REPO" \
-            --json isDraft --jq 'select(.isDraft == false)' > /dev/null 2>&1; then
-            echo "[x] Release published: https://github.com/${RELEASE_UPSTREAM_REPO}/releases/tag/${RELEASE_NEXT}"
+        if gh release view "$tag" --repo "$RELEASE_UPSTREAM_REPO" \
+            --json isDraft,isPrerelease \
+            --jq "select(.isDraft == false and .isPrerelease == ${want_pre})" 2>/dev/null | grep -q .; then
+            echo "[x] Release published: https://github.com/${RELEASE_UPSTREAM_REPO}/releases/tag/${tag}"
             echo ""
-            echo "Next: $0 release finish"
+            if [ "$kind" = "rc" ]; then
+                echo "Next: test the candidate, then: $0 release promote"
+            else
+                echo "Next: $0 release finish"
+            fi
             return 0
         fi
         sleep 15
@@ -234,6 +435,98 @@ _release_tag() {
     done
     echo "[ ] Release not visible after ${waited}s -- check: gh run list --repo ${RELEASE_UPSTREAM_REPO}"
     return 1
+}
+
+# Common start of tag and promote: verify gate, then main at the release merge.
+# Sets RELEASE_MAIN_COMMIT.
+_release_prepare_main() {
+    _release_verify tag "${RELEASE_SKIPS[@]}" || return 1
+    git checkout main > /dev/null 2>&1
+    git pull upstream main --ff-only > /dev/null 2>&1 || {
+        echo "[ ] Error: could not fast-forward main from upstream"
+        return 1
+    }
+    if ! grep -q "^## \[${RELEASE_NEXT}\]" "${SCRIPT_DIR}/CHANGELOG.md"; then
+        echo "[ ] Error: CHANGELOG.md on main has no ${RELEASE_NEXT} entry"
+        echo "   Has the release PR been merged?"
+        return 1
+    fi
+    echo "[x] main is at the ${RELEASE_NEXT} release merge"
+    RELEASE_MAIN_COMMIT=$(git rev-parse HEAD)
+}
+
+_release_tag() {
+    _release_require_gh || return 1
+    _release_versions || return 1
+    _release_parse_skips "$@" || return 1
+    local mode="final" arg
+    for arg in "${RELEASE_ARGS[@]}"; do
+        case "$arg" in
+            --rc)    mode="rc" ;;
+            --no-rc) mode="no-rc" ;;
+            *) echo "[ ] Error: unknown option '$arg'"; _release_usage; return 1 ;;
+        esac
+    done
+
+    if git rev-parse -q --verify "refs/tags/${RELEASE_NEXT}" > /dev/null; then
+        echo "[ ] Error: tag ${RELEASE_NEXT} already exists"
+        return 1
+    fi
+    _release_prepare_main || return 1
+
+    if [ "$mode" = "rc" ]; then
+        local n last
+        last=$(_release_rc_tags "$RELEASE_NEXT" | tail -1)
+        if [ -n "$last" ]; then n=$(( ${last##*-rc.} + 1 )); else n=1; fi
+        _release_publish_tag "${RELEASE_NEXT}-rc.${n}" rc
+        return $?
+    fi
+
+    local candidate
+    candidate=$(_release_rc_on_commit "$RELEASE_NEXT" "$RELEASE_MAIN_COMMIT" || true)
+    if [ -n "$candidate" ]; then
+        echo "[x] Candidate ${candidate} is on this commit"
+    elif [ "$mode" = "no-rc" ]; then
+        echo "[!] WARNING: tagging ${RELEASE_NEXT} with no release candidate (--no-rc)"
+        _release_record_bypass "no-rc" "final tag cut without a release candidate on ${RELEASE_MAIN_COMMIT:0:8}"
+    else
+        echo "[ ] Error: no release candidate for ${RELEASE_NEXT} on main ${RELEASE_MAIN_COMMIT:0:8}"
+        echo "   Cut one: $0 release tag --rc   (then test it and run: $0 release promote)"
+        echo "   Or skip the candidate on purpose: $0 release tag --no-rc"
+        return 1
+    fi
+    _release_publish_tag "$RELEASE_NEXT" final
+}
+
+# Final tag on the exact commit of the newest candidate
+_release_promote() {
+    _release_require_gh || return 1
+    _release_versions || return 1
+    _release_parse_skips "$@" || return 1
+    if [ "${#RELEASE_ARGS[@]}" -gt 0 ]; then
+        echo "[ ] Error: unknown option '${RELEASE_ARGS[0]}'"
+        return 1
+    fi
+
+    if git rev-parse -q --verify "refs/tags/${RELEASE_NEXT}" > /dev/null; then
+        echo "[ ] Error: tag ${RELEASE_NEXT} already exists"
+        return 1
+    fi
+    local newest commit
+    newest=$(_release_rc_tags "$RELEASE_NEXT" | tail -1)
+    if [ -z "$newest" ]; then
+        echo "[ ] Error: no release candidate for ${RELEASE_NEXT} -- run: $0 release tag --rc"
+        return 1
+    fi
+    commit=$(git rev-list -n 1 "$newest")
+    _release_prepare_main || return 1
+    if [ "$RELEASE_MAIN_COMMIT" != "$commit" ]; then
+        echo "[ ] Error: main (${RELEASE_MAIN_COMMIT:0:8}) moved past the newest candidate ${newest} (${commit:0:8})"
+        echo "   Cut a new candidate: $0 release tag --rc"
+        return 1
+    fi
+    echo "[x] Promoting ${newest} (${commit:0:8}) to ${RELEASE_NEXT}"
+    _release_publish_tag "$RELEASE_NEXT" final
 }
 
 # Push every upstream tag the fork lacks (#2218): the release just tagged and
@@ -276,7 +569,7 @@ _release_finish() {
     # The most recent tag is the release being finished
     git fetch --tags upstream > /dev/null 2>&1 || true
     local version assignee
-    version=$(git tag --sort=-v:refname | head -1)
+    version=$(_release_final_tags | head -1)
     assignee=$(_release_assignee)
 
     # Phase 1: create the sync PR if none exists
@@ -358,6 +651,13 @@ _release_status() {
     rel_branch=$(git branch --format='%(refname:short)' | grep -E "^issue-[0-9]+/release-" | head -1 || true)
     echo "Branch:        ${rel_branch:-none}"
 
+    local rc_tag rcs=""
+    while IFS= read -r rc_tag; do
+        [ -n "$rc_tag" ] || continue
+        rcs="${rcs}${rc_tag} ($(git rev-list -n 1 "$rc_tag" | cut -c1-8)) "
+    done < <(_release_rc_tags "$RELEASE_NEXT")
+    echo "Candidates:    ${rcs:-none}"
+
     local rel_pr sync_pr
     rel_pr=$(gh pr list --repo "$RELEASE_UPSTREAM_REPO" --base main --state open \
         --json number,title --jq '.[] | select(.title | test("^Release ")) | "#\(.number) \(.title)"' 2>/dev/null)
@@ -387,10 +687,12 @@ function release_cmd() {
     shift
 
     case "$action" in
-        prep)   _release_prep ;;
-        tag)    _release_tag ;;
-        finish) _release_finish ;;
-        status) _release_status ;;
+        prep)    _release_prep "$@" ;;
+        verify)  _release_verify_cmd "$@" ;;
+        tag)     _release_tag "$@" ;;
+        promote) _release_promote "$@" ;;
+        finish)  _release_finish ;;
+        status)  _release_status ;;
         *)
             echo "Error: Unknown release action '$action'"
             _release_usage
