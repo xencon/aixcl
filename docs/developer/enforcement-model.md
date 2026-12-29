@@ -38,6 +38,17 @@ enforcement.
 | Tests that skip say so | Skip contract: exit 77 is SKIP; `./aixcl checks test-skips` in CI | Active | Same | None | #2247 |
 | Tests exercise what they claim | Suite order keeps the stack up for the apps suite | Active | Same | None | #2248 |
 
+## Tag Immutability
+
+A published release tag is never deleted, moved or re-signed: git does not
+replace an existing tag on fetch, so clones that already hold it would keep
+the old copy. A fix ships as a new candidate or a new version.
+
+One exception is on record. On 2026-12-12 the v1.1.80 tags were deleted and
+re-created, a deliberate one-time decision made before candidates and the
+tag ruleset existed. It is the reason the candidate flow below exists, and it
+does not set a precedent.
+
 ## Release Candidate Lifecycle
 
 A test build and the final release must never share a tag, because a fix
@@ -154,3 +165,14 @@ GitHub-made merge commits and Dependabot commits are signed and pass.
 
 At scale, add required pull request reviews with CODEOWNERS approval and a
 reviewer other than the author, and empty the bypass list.
+
+## At-Scale Switch-On Checklist
+
+Work through this when a second contributor joins. Each item changes a
+setting that is documented above but left off for a single maintainer.
+
+- [ ] Empty the bypass list on the tag ruleset and on the `main` and `dev` rulesets
+- [ ] Add required pull request reviews with CODEOWNERS approval and a reviewer other than the author
+- [ ] Make `release.yml` refuse a final tag that has no matching candidate
+- [ ] Restrict `release promote` to maintainers, after the full suite passes on the candidate commit with the result recorded on the release issue
+- [ ] Require a recorded reason, acknowledged by a second maintainer, for every `--skip-verify` and `--no-rc`
