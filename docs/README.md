@@ -17,6 +17,7 @@ This file is the complete index of `docs/`. Every file under `docs/` must be lis
 - [`app-builder-guide.md`](developer/app-builder-guide.md) -- Build apps against the platform contract
 - [`agent-pitfalls.md`](developer/agent-pitfalls.md) -- Known agent failure modes and recovery steps
 - [`ai-file-naming.md`](developer/ai-file-naming.md) -- File naming and metadata conventions
+- [`enforcement-model.md`](developer/enforcement-model.md) -- Release and governance enforcement: layers, practices, candidates, verify gate
 - [`env-configuration.md`](developer/env-configuration.md) -- Environment variable reference
 - [`gpg-signed-commits.md`](developer/gpg-signed-commits.md) -- GPG signing setup and troubleshooting
 - [`pre-commit-setup.md`](developer/pre-commit-setup.md) -- Pre-commit hook installation

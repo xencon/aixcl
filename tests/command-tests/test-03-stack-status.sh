@@ -94,7 +94,7 @@ if echo "$STATUS_OUTPUT" | grep -q "Status: Running"; then
         fi
     fi
 else
-    log_info "Stack is not running -- skipping running-stack assertions"
+    log_check_skip "running-stack assertions (stack is not running)"
 fi
 
 log_test_pass "Stack status tests passed"
