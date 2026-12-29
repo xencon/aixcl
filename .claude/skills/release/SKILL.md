@@ -9,7 +9,7 @@ compatibility: Agent Skills open standard (any compatible client)
 disable-model-invocation: true
 metadata:
   category: workflow
-  version: "2.5"
+  version: "2.6"
 ---
 
 # Skill: release
@@ -80,23 +80,45 @@ create the PR to `main` with `./scripts/utils/create-pr.sh`.
 
 - [ ] CI is green and `./aixcl checks pr-ready` passes on the release PR before it is merged
 
-### Step 4 -- Tag
+### Step 4 -- Verify, Candidate, Promote
 
 After the release PR merges to main:
 
 ```bash
-./aixcl release tag
+./aixcl release verify
+./aixcl release tag --rc
 ```
 
-Checks that the signing key can sign without a hidden prompt (a terminal
-for pinentry, or the key already cached in gpg-agent), pulls upstream
-main, verifies the changelog entry landed, creates the tag GPG-signed
-(`git tag -s`) and verifies its signature, pushes it to upstream (where
-the release workflow fires), and waits for the GitHub release to publish.
-If the key is not cached in an agent session, hand
-`./aixcl release tag` to the operator. Every release tag from v1.1.80 on
-is signed. Published tags are never moved or re-signed; a fix ships in the
-next version (docs/developer/gpg-signed-commits.md, Release Tags).
+`verify` is the pre-tag gate: signing key ready, clean tree, every
+non-merge commit since the last tag present in the changelog entry, CI
+green on main, the release merge on main, fork tags matching upstream.
+`tag` and `promote` run it themselves and stop on a failure. Read every
+finding and fix it while the release can still absorb it; bypass a check
+only with `--skip-verify <check>`, which warns and records the bypass on the
+release issue.
+
+`tag --rc` pulls upstream main and creates a GPG-signed `vX-rc.N` (`git tag
+-s`, signature verified), pushes it to upstream, and waits for the GitHub
+prerelease to publish. A candidate never becomes the latest release.
+If the signing key is not cached in an agent session, hand the command to
+the operator.
+
+Test the candidate (`./aixcl test all`, live checks). A defect goes through
+the normal issue, branch and PR flow; merge the fix, then cut the next
+candidate. When the newest candidate is accepted:
+
+```bash
+./aixcl release promote
+```
+
+This creates the signed final `vX` on the exact commit of the newest
+candidate and waits for the release to publish. It refuses if main moved
+past the candidate. A plain `release tag` is the same final step and is
+refused without a candidate on the same commit; `--no-rc` skips the
+candidate on purpose, with a warning. Every release tag from v1.1.80 on is
+signed, and `release.yml` refuses an unsigned or unverified one. Published
+tags are never moved or re-signed (docs/developer/gpg-signed-commits.md,
+Release Tags; docs/developer/enforcement-model.md).
 
 ### Step 5 -- Announcement (judgment)
 
@@ -119,6 +141,7 @@ release branches, and closes any lingering release/sync issues.
 ## Verification
 
 - [ ] Release page published at `https://github.com/xencon/aixcl/releases/tag/v1.1.N`
+- [ ] The final tag sits on the same commit as the tested candidate
 - [ ] `./aixcl release status` shows: tag current, no open release or sync PRs, dev contains main
 - [ ] Release and sync issues closed
 - [ ] Announcement posted
