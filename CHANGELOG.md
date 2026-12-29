@@ -4,6 +4,50 @@ All notable changes to the AIXCL project will be documented in this file.
 
 ## [Unreleased]
 
+## [v1.1.81] - 2026-12-29
+
+### Summary
+
+Release candidates and a pre-tag verify gate: `release tag --rc` publishes a signed `vX-rc.N` prerelease, `release promote` tags the final on the tested commit, `release verify` stops a release before tagging, and `release.yml` refuses an unsigned or unverified tag. Test skips are now reported as skips, the unused Vault sidecars are gone, the `main` and `dev` rulesets require signed commits and passing checks, and a ruleset protects `v*` tags.
+
+### Upgrade Notes
+
+- [x] **Removed Vault sidecar containers**: `vault-agent-postgres` and `vault-agent-openwebui` no longer exist. Services read their credentials from the one-shot bootstrap agents' files, as before. After an upgrade, `./aixcl stack stop` and `./aixcl stack start` clean up any old copies still running.
+- [x] **New release flow**: tag a candidate with `./aixcl release tag --rc`, test it, then run `./aixcl release promote`. A plain `release tag` is refused without a candidate on the same commit (`--no-rc` skips that with a warning). `./aixcl release verify` runs before every tag; `--skip-verify <check>` bypasses one check and records it on the release issue. See `docs/developer/enforcement-model.md`.
+- [x] **Open WebUI v0.14.3 includes security fixes**: the image moves from v0.14.0 to v0.14.3.
+
+### Security
+
+- [x] **Release tags must be signed and verified (closes #2244)**: `release.yml` queries the tag through the GitHub API and fails unless GitHub reports it verified. Tags before v1.1.80 are exempt. Candidate tags publish as prereleases and never become the latest release.
+- [x] **Repository rulesets (closes #2246)**: the `main` and `dev` rulesets require signed commits and 23 named status checks that run on every pull request; a new `release-tags` ruleset (closes #2245) blocks deletion and update of `v*` tags. Admin bypass is unchanged.
+
+### Added
+
+- [x] **Release candidates (closes #2242)**: `release tag --rc` creates a signed `vX-rc.N` and publishes a prerelease; `release promote` creates the final signed tag on the newest candidate's exact commit and refuses if `main` moved past it; `release status` lists candidates. Covered by the library test `test-20-release-candidates`.
+- [x] **Pre-tag verify gate (closes #2243)**: `release verify` checks the signing key, a clean tree, changelog coverage of every commit since the last tag, CI on `main`, the release merge and fork tags. `prep`, `tag` and `promote` run it and stop on failure.
+- [x] **Enforcement model document (closes #2241)**: `docs/developer/enforcement-model.md` records each practice, its enforcement point, what is on now, and what waits for more contributors, plus the ruleset commands and the tag immutability policy.
+- [x] **Test skip contract (closes #2247)**: a skipped test exits 77 and is recorded as SKIP with its reason; `log_check_skip` skips one check inside a running test. `./aixcl checks test-skips` and a CI job fail any skip that bypasses the helpers.
+
+### Changed
+
+- [x] **Full test run keeps the stack up for the apps suite (closes #2248)**: the stack-stop test now runs right after the apps suite, so `test-inference-api` executes its assertions in `./aixcl test all`.
+- [x] **Image and action bumps (closes #2286)**: the dependency updates below, with both CodeQL action pins moved together because the two steps must run the same version.
+  - Bump hashicorp/vault from 2.2.2 to 2.2.3 in /services
+  - Bump grafana/grafana from 13.4.0 to 13.4.1 in /services
+  - Bump ollama/ollama from 0.40.22 to 0.40.26 in /services
+  - Bump google/cadvisor from v0.61.1 to v0.62.0 in /services
+  - Bump open-webui/open-webui from v0.14.0 to v0.14.3 in /services
+  - Bump softprops/action-gh-release from 3.0.5 to 3.1.1
+
+### Fixed
+
+- [x] **Unused Vault sidecars removed (closes #2252)**: the two long-running agents fetched credentials once, never retried, and wrote them where nothing read them. They are removed with their orphaned consumer scripts; old container names stay recognised so an upgrade cleans them up.
+- [x] **Node exporter duplicate filesystem metrics (closes #2253)**: `/run/user` is excluded, which stops the duplicate-mount error logged on every scrape under WSL2.
+- [x] **JSON exporter exit code (closes #2254)**: exit 2 on SIGTERM was reproduced with the image alone and documented as upstream behaviour in `services/CONTEXT.md`.
+- [x] **Unused pgAdmin config volume removed (closes #2268)**: `aixcl-pgadmin-config` is no longer declared or created.
+- [x] **Release verify matches Dependabot commits (closes #2289)**: the changelog check matches a commit subject with or without its conventional prefix.
+
+
 
 ## [v1.1.80] - 2026-12-13
 
