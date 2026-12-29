@@ -357,7 +357,7 @@ EOF
     echo "  3. Push and open the release PR:"
     echo "       git push origin ${branch}"
     echo "       ./scripts/utils/create-pr.sh \"Release ${RELEASE_NEXT} (#${issue_num})\" \"Fixes #${issue_num}\" \"component:infrastructure\" \"${assignee}\" main"
-    echo "  4. After the PR merges: $0 release tag"
+    echo "  4. After the PR merges: $0 release tag --rc, test the candidate, then $0 release promote"
 }
 
 # Release tags are GPG-signed with the operator's key, like commits. Check
@@ -382,7 +382,7 @@ _release_signing_ready() {
         return 0
     fi
     echo "[ ] Error: signing key $key is not cached and there is no terminal to prompt"
-    echo "   Run ./aixcl release tag from a terminal, or cache the key first"
+    echo "   Run the release command from a terminal, or cache the key first"
     return 1
 }
 
