@@ -58,7 +58,7 @@ services:
       start_period: 30s
 
   vault:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault
     pull_policy: missing
     # No IPC_LOCK: Vault 2.2 images no longer call mlock(); vault.hcl sets
@@ -100,7 +100,7 @@ services:
 
   # Bootstrap service for PostgreSQL Vault KV password
   vault-agent-postgres-bootstrap:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault-agent-postgres-bootstrap
     pull_policy: missing
     cap_drop:
@@ -136,7 +136,7 @@ services:
 
   # Bootstrap service for Open WebUI Vault KV password
   vault-agent-openwebui-bootstrap:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault-agent-openwebui-bootstrap
     pull_policy: missing
     cap_drop:
@@ -172,7 +172,7 @@ services:
 
   # Bootstrap service for pgAdmin Vault KV password
   vault-agent-pgadmin-bootstrap:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault-agent-pgadmin-bootstrap
     pull_policy: missing
     cap_drop:
@@ -208,7 +208,7 @@ services:
 
   # Bootstrap service for Grafana Vault KV password
   vault-agent-grafana-bootstrap:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault-agent-grafana-bootstrap
     pull_policy: missing
     cap_drop:
