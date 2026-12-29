@@ -142,3 +142,11 @@ grep -q "bypassed" "$WORK/out" && log_success "the bypass prints a warning" \
 rc=0
 _release_verify prep > /dev/null 2>&1 || rc=$?
 assert_equals "$rc" "0" "the prep phase skips the checks that need a merged release"
+
+# 7. The hints name the candidate flow, never a bare "release tag" (#2292)
+if grep -nE 'release tag"?$' "${SCRIPT_DIR}/lib/aixcl/commands/release.sh" | grep -E 'echo' > "$WORK/bare"; then
+    log_error "a release hint names a bare 'release tag'"
+    cat "$WORK/bare"
+    false
+fi
+log_success "release hints name the candidate flow"
