@@ -515,7 +515,7 @@ services:
       retries: 3
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:v0.61.1
+    image: ghcr.io/google/cadvisor:v0.62.0
     container_name: cadvisor
     pull_policy: missing
     volumes:
