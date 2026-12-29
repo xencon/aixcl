@@ -95,7 +95,7 @@ _release_verify_clean_tree() {
 # when the entry holds its subject or any issue/PR number from its message.
 # The changelog commit itself is exempt.
 _release_changelog_gaps() {
-    local range="$1" file="$2" entry hash subject refs ref covered
+    local range="$1" file="$2" entry hash subject bare refs ref covered
     entry=$(awk -v v="$RELEASE_NEXT" '
         $0 ~ "^## \\[" v "\\]" { on = 1; next }
         on && /^## \[/ { exit }
@@ -105,7 +105,10 @@ _release_changelog_gaps() {
         [ -n "$hash" ] || continue
         case "$subject" in "chore: update changelog"*) continue ;; esac
         covered=0
-        if grep -qF -- "$subject" <<< "$entry"; then
+        # Entries drop the conventional commit prefix ("chore: bump ..."), so
+        # match the subject with and without it, ignoring case
+        bare=$(sed -E 's/^[A-Za-z]+(\([^)]*\))?!?: //' <<< "$subject")
+        if grep -qiF -- "$subject" <<< "$entry" || grep -qiF -- "$bare" <<< "$entry"; then
             covered=1
         else
             refs=$(git show -s --format=%B "$hash" | grep -oE '#[0-9]+' | sort -u || true)

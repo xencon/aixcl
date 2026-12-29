@@ -70,6 +70,7 @@ export RELEASE_NEXT=v1.1.6
 g commit -q --allow-empty -m "feat: covered by subject" -m "no refs"
 g commit -q --allow-empty -m "fix: covered by ref (#42)"
 g commit -q --allow-empty -m "fix: missing entirely (#99)"
+g commit -q --allow-empty -m "chore: bump vendor/tool from 1.0 to 1.1 in /services"
 g commit -q --allow-empty -m "chore: update changelog for v1.1.6"
 cat > "$WORK/CHANGELOG.md" <<'EOC'
 ## [Unreleased]
@@ -77,6 +78,7 @@ cat > "$WORK/CHANGELOG.md" <<'EOC'
 ## [v1.1.6] - 2026-01-01
 
 - feat: covered by subject
+- Bump vendor/tool from 1.0 to 1.1 in /services
 - Something else. Closes #42.
 
 ## [v1.1.5] - 2025-12-01
