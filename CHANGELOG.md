@@ -46,6 +46,7 @@ Release candidates and a pre-tag verify gate: `release tag --rc` publishes a sig
 - [x] **JSON exporter exit code (closes #2254)**: exit 2 on SIGTERM was reproduced with the image alone and documented as upstream behaviour in `services/CONTEXT.md`.
 - [x] **Unused pgAdmin config volume removed (closes #2268)**: `aixcl-pgadmin-config` is no longer declared or created.
 - [x] **Release verify matches Dependabot commits (closes #2289)**: the changelog check matches a commit subject with or without its conventional prefix.
+- [x] **Release prep hint names the candidate flow (closes #2292)**: the closing hint of `release prep` sent the maintainer to a bare `release tag`, which is refused without a candidate. It now names `tag --rc` and `promote`; a library test fails if it regresses.
 
 
 
