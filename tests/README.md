@@ -44,7 +44,9 @@ tests/
 |       +-- test-15-release-fork-tags.sh
 |       +-- test-16-release-signed-tag.sh
 |       +-- test-17-changelog-draft-override.sh
-|       `-- test-18-release-notes.sh
+|       +-- test-18-release-notes.sh
+|       +-- test-19-test-skip-contract.sh
+|       `-- test-20-release-candidates.sh
 +-- command-tests/            # Individual CLI command tests (need the stack)
 |   +-- test-00-preflight.sh
 |   +-- test-01-stack-token-reload.sh
@@ -187,16 +189,24 @@ log_test_pass "Test completed successfully"
 - `assert_container_healthy "name"` - Container health check passes
 - `assert_api_responds "url" [timeout]` - API responds
 
-### Auto-Skip Tests
+### Skip Contract
 
-Skip tests conditionally:
+A test runs in a child process, so a skip reaches the runner only as an exit
+code. The runner records exit 77 as SKIP and any other non-zero exit as FAIL.
+
+- `log_test_skip "reason"` skips the whole test. It exits 77 itself, so never
+  follow it with `exit 0` and never call `log_test_pass` after it.
+- `log_check_skip "reason"` skips one check inside a test that keeps running.
+  The reason is printed and appended to the test's PASS message in the report.
 
 ```bash
 if ! command -v jq > /dev/null 2>&1; then
     log_test_skip "jq not installed"
-    exit 0
 fi
 ```
+
+Printing `SKIP` text by hand is the same as passing: `./aixcl checks test-skips`
+(also run in CI) fails on it.
 
 ## Requirements
 
@@ -245,6 +255,7 @@ Model downloads can take several minutes. Use `--quick` to skip:
 - First failure stops the entire suite
 - Tests are **not** independent: they share one stack. `test-02` starts it,
   later command tests restart or reconfigure it, and `test-99-stack-stop`
-  stops it. In `./aixcl test all` the suites run command, workflow, lib,
-  apps, then security, so the apps tests find the stack stopped (#2248)
+  stops it. In `./aixcl test all` the order is the command tests (without
+  `test-99-stack-stop`), apps, `test-99-stack-stop`, workflow, lib, then
+  security, so the apps tests run against the running stack (#2248)
 - Report is Markdown format for easy viewing in GitHub

@@ -15,7 +15,7 @@
 
 services:
   ollama:
-    image: docker.io/ollama/ollama:0.40.22
+    image: docker.io/ollama/ollama:0.40.26
     container_name: ollama
     pull_policy: missing
     user: "0:0"  # Start as root to set permissions, entrypoint switches to ubuntu user
@@ -58,7 +58,7 @@ services:
       start_period: 30s
 
   vault:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault
     pull_policy: missing
     # No IPC_LOCK: Vault 2.2 images no longer call mlock(); vault.hcl sets
@@ -98,77 +98,9 @@ services:
       retries: 5
       start_period: 30s
 
-  # Vault Agent sidecar for PostgreSQL (runs alongside postgres)
-  vault-agent-postgres:
-    image: docker.io/hashicorp/vault:2.2.2
-    container_name: vault-agent-postgres
-    pull_policy: missing
-    cap_drop:
-      - ALL
-    cap_add:
-      - SETUID
-      - SETGID
-    volumes:
-      - ../scripts/vault/vault-agent.sh:/usr/local/bin/vault-agent.sh:ro
-    tmpfs:
-      - /vault/file:noexec,nosuid,size=1m
-      - /vault/logs:noexec,nosuid,size=1m
-    environment:
-      VAULT_ADDR: http://127.0.0.1:8200
-      VAULT_TOKEN: ${VAULT_TOKEN:-}
-    command: /usr/local/bin/vault-agent.sh postgres
-    network_mode: host
-    depends_on:
-      - vault
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 64M
-    security_opt:
-      - no-new-privileges:true
-
-  # Vault Agent sidecar for Open WebUI (runs alongside open-webui)
-  vault-agent-openwebui:
-    image: docker.io/hashicorp/vault:2.2.2
-    container_name: vault-agent-openwebui
-    pull_policy: missing
-    cap_drop:
-      - ALL
-    cap_add:
-      - SETUID
-      - SETGID
-    volumes:
-      - ../scripts/vault/vault-agent-openwebui.sh:/usr/local/bin/vault-agent-openwebui.sh:ro
-    tmpfs:
-      - /vault/file:noexec,nosuid,size=1m
-      - /vault/logs:noexec,nosuid,size=1m
-    environment:
-      VAULT_ADDR: http://127.0.0.1:8200
-      VAULT_TOKEN: ${VAULT_TOKEN:-}
-    command: /usr/local/bin/vault-agent-openwebui.sh
-    network_mode: host
-    depends_on:
-      - vault
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 64M
-    security_opt:
-      - no-new-privileges:true
-
   # Bootstrap service for PostgreSQL Vault KV password
   vault-agent-postgres-bootstrap:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault-agent-postgres-bootstrap
     pull_policy: missing
     cap_drop:
@@ -204,7 +136,7 @@ services:
 
   # Bootstrap service for Open WebUI Vault KV password
   vault-agent-openwebui-bootstrap:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault-agent-openwebui-bootstrap
     pull_policy: missing
     cap_drop:
@@ -240,7 +172,7 @@ services:
 
   # Bootstrap service for pgAdmin Vault KV password
   vault-agent-pgadmin-bootstrap:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault-agent-pgadmin-bootstrap
     pull_policy: missing
     cap_drop:
@@ -276,7 +208,7 @@ services:
 
   # Bootstrap service for Grafana Vault KV password
   vault-agent-grafana-bootstrap:
-    image: docker.io/hashicorp/vault:2.2.2
+    image: docker.io/hashicorp/vault:2.2.3
     container_name: vault-agent-grafana-bootstrap
     pull_policy: missing
     cap_drop:
@@ -539,7 +471,7 @@ services:
       retries: 3
 
   grafana:
-    image: docker.io/grafana/grafana:13.4.0
+    image: docker.io/grafana/grafana:13.4.1
     container_name: grafana
     pull_policy: missing
     cap_drop:
@@ -583,7 +515,7 @@ services:
       retries: 3
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:v0.61.1
+    image: ghcr.io/google/cadvisor:v0.62.0
     container_name: cadvisor
     pull_policy: missing
     volumes:
@@ -637,7 +569,7 @@ services:
       - '--path.procfs=/host/proc'
       - '--path.rootfs=/rootfs'
       - '--path.sysfs=/host/sys'
-      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc|run/user)($$|/)'
     network_mode: host
     restart: unless-stopped
     deploy:
@@ -674,7 +606,6 @@ services:
     network_mode: host
     depends_on:
       - postgres
-      - vault-agent-postgres
     restart: unless-stopped
     deploy:
       resources:
@@ -757,6 +688,7 @@ services:
       - /tmp:noexec,nosuid,size=50m
     volumes:
       - ../prometheus/json-exporter.yml:/config.yml:ro
+    # Exits 2 on SIGTERM (upstream v0.8.0 behaviour, a clean stop): see services/CONTEXT.md
     command:
       - '--config.file=/config.yml'
       - '--web.listen-address=127.0.0.1:7979'
@@ -823,8 +755,6 @@ volumes:
   aixcl-pgadmin-storage:
     external: true
   aixcl-pgadmin-main:
-    external: true
-  aixcl-pgadmin-config:
     external: true
   aixcl-vault-data:
     external: true

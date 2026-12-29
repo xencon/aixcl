@@ -107,7 +107,7 @@ log_test_start "With --force and valid token file, disk token replaces stale env
 
 TOKEN_FILE="${SCRIPT_DIR}/.security/vault-root-token.gpg"
 if [ ! -f "$TOKEN_FILE" ]; then
-    log_test_skip "No .security/vault-root-token.gpg -- Vault not initialised; skipping decryption test"
+    log_check_skip "No .security/vault-root-token.gpg -- Vault not initialised; skipping decryption test"
 else
     VAULT_TOKEN="$STALE"
     export VAULT_TOKEN
@@ -120,7 +120,7 @@ else
             log_test_pass "--force with valid token file: VAULT_TOKEN replaced stale value"
         fi
     else
-        log_test_skip "GPG decryption unavailable in this context (no TTY/key); --force bypass verified in Test 2"
+        log_check_skip "GPG decryption unavailable in this context (no TTY/key); --force bypass verified in Test 2"
     fi
 fi
 

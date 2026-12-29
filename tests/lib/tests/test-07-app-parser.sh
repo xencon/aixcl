@@ -20,7 +20,6 @@ log_test_start "test-07-app-parser"
 
 if ! _app_has_yaml_parser; then
     log_test_skip "python3-yaml not installed"
-    exit 0
 fi
 
 _tmp_dir="$(mktemp -d)"

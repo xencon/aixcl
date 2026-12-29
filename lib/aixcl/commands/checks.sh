@@ -9,7 +9,7 @@ CHECKS_FAILED=()
 CHECKS_SKIPPED=()
 
 _checks_usage() {
-    echo "Usage: $0 checks {all|paths|agents|elisions|generated|ascii|pins|action-pins|profiles|obfuscation|client-names|yaml|compose|env|pr-refs <file>|pr-ready <pr>}"
+    echo "Usage: $0 checks {all|paths|agents|elisions|generated|ascii|pins|action-pins|profiles|obfuscation|client-names|test-skips|yaml|compose|env|pr-refs <file>|pr-ready <pr>}"
     echo "  all              Run every check below (continues on failure, prints summary)"
     echo "  paths            Documentation relative links and stale path patterns"
     echo "  agents           Skill frontmatter and AI report naming"
@@ -20,6 +20,7 @@ _checks_usage() {
     echo "  profiles         Profile configs match the 02_profiles.md contract"
     echo "  obfuscation      Shell obfuscation/injection patterns (unwaivered eval, pipe-to-shell)"
     echo "  client-names     AI coding client or agent product names (stay client-agnostic)"
+    echo "  test-skips       Test skips go through log_test_skip / log_check_skip (exit 77 contract)"
     echo "  ascii            Non-ASCII punctuation in markdown files"
     echo "  yaml             yamllint over the repository"
     echo "  compose          docker compose config validation (main + overrides)"
@@ -161,6 +162,9 @@ function checks_cmd() {
         client-names)
             bash "${checks_dir}/check-client-names.sh"
             ;;
+        test-skips)
+            bash "${checks_dir}/check-test-skips.sh"
+            ;;
         generated)
             bash "${checks_dir}/check-generated-files.sh"
             ;;
@@ -211,6 +215,7 @@ function checks_cmd() {
             _check_run "profiles" bash "${checks_dir}/check-profiles.sh" || true
             _check_run "obfuscation" bash "${checks_dir}/check-obfuscation.sh" || true
             _check_run "client-names" bash "${checks_dir}/check-client-names.sh" || true
+            _check_run "test-skips" bash "${checks_dir}/check-test-skips.sh" || true
 
             if command -v yamllint > /dev/null 2>&1; then
                 _check_run "yaml" yamllint -c "${SCRIPT_DIR}/.yamllint.yml" "${SCRIPT_DIR}" || true
